@@ -138,33 +138,70 @@ export async function handler(event) {
     }
 
     if (action === 'state') {
-      if (!isHost) return json(403, { error: 'Only the room host can change game state' });
       const p = body.payload || {};
-      const status = ['lobby', 'playing', 'finished'].includes(p.status) ? p.status : room.status;
-      const questionIds = Array.isArray(p.questionIds) ? p.questionIds.slice(0, MAX_QUESTIONS).map(String) : room.questionIds || [];
-      const idx = Number.isInteger(p.currentQuestionIdx) ? Math.max(0, Math.min(MAX_QUESTIONS, p.currentQuestionIdx)) : room.currentQuestionIdx || 0;
-      const timeLimit = Number.isInteger(p.timeLimit) ? Math.max(5, Math.min(120, p.timeLimit)) : room.timeLimit || 25;
-      const difficulty = ['all', 'easy', 'medium', 'hard'].includes(p.difficulty) ? p.difficulty : room.difficulty || 'all';
-      const category = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή'].includes(p.category) ? p.category : room.category || 'all';
-      const roomUpdate = {
-        status,
-        questionIds,
-        currentQuestionIdx: idx,
-        timeLimit,
-        difficulty,
-        category,
-        updatedAt: FieldValue.serverTimestamp()
-      };
-      if (status === 'playing' && room.status !== 'playing') {
-        for (const uid of Object.keys(room.players || {})) {
-          roomUpdate[`players.${uid}.score`] = 0;
-          roomUpdate[`players.${uid}.streak`] = 0;
-          roomUpdate[`players.${uid}.correct`] = 0;
-          roomUpdate[`players.${uid}.answeredQIdx`] = -1;
+      // Room state writes are transactional. Older lobby snapshots can arrive late
+      // (for example after an in-flight JOIN_REQUEST) and must never roll a live
+      // game back to lobby or rewind its question index. During play, only the
+      // NEXT_QUESTION / FINISH_GAME event transactions may advance the game.
+      const outcome = await db().runTransaction(async tx => {
+        const freshSnap = await tx.get(ref);
+        if (!freshSnap.exists) {
+          const e = new Error('Room not found');
+          e.statusCode = 404;
+          throw e;
         }
-      }
-      await ref.update(roomUpdate);
-      return json(200, { ok: true });
+        const freshRoom = freshSnap.data();
+        if (freshRoom.hostUid !== user.uid) {
+          const e = new Error('Only the room host can change game state');
+          e.statusCode = 403;
+          throw e;
+        }
+
+        // Ignore generic state snapshots once the game has started or finished.
+        // The authoritative transitions are committed by the event handler.
+        if (freshRoom.status === 'playing' || freshRoom.status === 'finished') {
+          return { ignored: true, status: freshRoom.status };
+        }
+
+        const requestedStatus = ['lobby', 'playing'].includes(p.status) ? p.status : freshRoom.status;
+        const status = freshRoom.status === 'lobby' && requestedStatus === 'playing' ? 'playing' : 'lobby';
+        const questionIds = Array.isArray(p.questionIds)
+          ? p.questionIds.slice(0, MAX_QUESTIONS).map(String)
+          : freshRoom.questionIds || [];
+        const idx = Number.isInteger(p.currentQuestionIdx)
+          ? Math.max(0, Math.min(MAX_QUESTIONS, p.currentQuestionIdx))
+          : freshRoom.currentQuestionIdx || 0;
+        const timeLimit = Number.isInteger(p.timeLimit)
+          ? Math.max(5, Math.min(120, p.timeLimit))
+          : freshRoom.timeLimit || 25;
+        const difficulty = ['all', 'easy', 'medium', 'hard'].includes(p.difficulty)
+          ? p.difficulty
+          : freshRoom.difficulty || 'all';
+        const category = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή'].includes(p.category)
+          ? p.category
+          : freshRoom.category || 'all';
+        const roomUpdate = {
+          status,
+          questionIds,
+          currentQuestionIdx: idx,
+          timeLimit,
+          difficulty,
+          category,
+          updatedAt: FieldValue.serverTimestamp()
+        };
+
+        if (status === 'playing' && freshRoom.status !== 'playing') {
+          for (const uid of Object.keys(freshRoom.players || {})) {
+            roomUpdate[`players.${uid}.score`] = 0;
+            roomUpdate[`players.${uid}.streak`] = 0;
+            roomUpdate[`players.${uid}.correct`] = 0;
+            roomUpdate[`players.${uid}.answeredQIdx`] = -1;
+          }
+        }
+        tx.update(ref, roomUpdate);
+        return { ignored: false, status };
+      });
+      return json(200, { ok: true, ignored: !!outcome.ignored, status: outcome.status });
     }
 
     if (action === 'event') {

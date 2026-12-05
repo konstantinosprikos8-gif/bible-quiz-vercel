@@ -3432,7 +3432,11 @@ if (performanceQuote) {
                         this.online.status = 'finished';
                         if (this.mode === 'online' && this.currentView === 'game') this.finishGame();
                     } else if (msg.status === 'lobby') {
-                        this.online.status = 'lobby';
+                        // A delayed initial/lobby snapshot must not roll a client
+                        // back after it has already entered the active game.
+                        if (this.currentView !== 'game' && this.online.status !== 'playing' && this.online.status !== 'finished') {
+                            this.online.status = 'lobby';
+                        }
                     }
                     if (msg.status === 'playing') this.maybeAdvanceOnlineQuestion();
                 } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.currentView !== 'game' && this.online.status !== 'finished') {
