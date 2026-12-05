@@ -3476,8 +3476,10 @@ if (performanceQuote) {
             }
 
             startOnlineGameFromIds(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all') {
-                const byId = new Map(this.getAllQuestions().map(q => [q.id, q]));
-                const resolved = questionIds.map(id => byId.get(id)).filter(Boolean);
+                // Firestore stores question IDs as strings. Built-in IDs may be numbers,
+                // while additional/custom IDs are strings, so normalize both sides.
+                const byId = new Map(this.getAllQuestions().map(q => [String(q.id), q]));
+                const resolved = questionIds.map(id => byId.get(String(id))).filter(Boolean);
                 if (resolved.length === 0) return;
                 if (resolved.length !== questionIds.length) {
                     this.showToast('Δεν βρέθηκαν όλες οι κοινές ερωτήσεις στη συσκευή. Ανανεώστε τη σελίδα και ξαναμπείτε στο δωμάτιο.', 'warning');
