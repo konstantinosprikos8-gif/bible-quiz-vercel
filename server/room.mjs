@@ -177,7 +177,7 @@ export async function handler(event) {
         const difficulty = ['all', 'easy', 'medium', 'hard'].includes(p.difficulty)
           ? p.difficulty
           : freshRoom.difficulty || 'all';
-        const category = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή'].includes(p.category)
+        const category = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή', 'Βιβλικά Εδάφια & Αναφορές'].includes(p.category)
           ? p.category
           : freshRoom.category || 'all';
         const roomUpdate = {
