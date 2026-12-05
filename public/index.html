@@ -515,7 +515,7 @@
                         </div>
                         <div>
                             <label for="online-q-count" class="block text-xs font-bold text-jw-muted mb-1.5">Αριθμός Ερωτήσεων</label>
-                            <input id="online-q-count" type="number" min="1" max="1519" step="1" value="10" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold text-jw-navy bg-white">
+                            <input id="online-q-count" type="number" min="1" max="1769" step="1" value="10" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold text-jw-navy bg-white">
                             <p class="text-[11px] text-jw-muted mt-1">Από 1 έως όσες διαθέτει η επιλεγμένη κατηγορία.</p>
                         </div>
                         <div>
@@ -1921,6 +1921,8 @@
                     status: 'lobby', // 'lobby' | 'playing' | 'finished'
                     category: 'all',
                     advancing: false,
+                    advanceRequestInFlight: false,
+                    finishHandled: false,
                     clients: [], // Πολλαπλοί WSS MQTT brokers σε παράλληλη σύνδεση
                     activeBrokersCount: 0,
                     bc: null,
@@ -2693,50 +2695,69 @@
             }
 
             maybeAdvanceOnlineQuestion() {
-                if (this.mode !== 'online' || !this.online.isHost || this.online.status !== 'playing' || this.online.advancing) return;
+                if (this.mode !== 'online' || !this.online.isHost || this.online.status !== 'playing' || this.online.advancing || this.online.advanceRequestInFlight) return;
                 const players = this.getOnlinePlayersArray();
                 if (!players.length) return;
                 const now = Date.now();
-                const activePlayers = players.filter(p => !p.lastSeen || now - p.lastSeen < 60000);
-                if (!activePlayers.length || activePlayers.some(p => Number(p.answeredQIdx) < this.currentQuestionIdx)) return;
+                const activePlayers = players.filter(p => !p.lastSeen || now - Number(p.lastSeen) < 60000);
+                if (!activePlayers.length || activePlayers.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) return;
                 this.online.advancing = true;
-                // Ο host απλώς συντονίζει την αυτόματη μετάβαση αφού απαντήσουν όλοι.
+                // The server validates every active player's answer before accepting the next step.
                 this.nextQuestion();
             }
 
-            nextQuestion() {
+            async nextQuestion() {
                 if (this.mode === 'online') {
-                    if (!this.online.isHost) return;
-                    const players = this.getOnlinePlayersArray().filter(p => !p.lastSeen || Date.now() - p.lastSeen < 60000);
-                    if (players.some(p => Number(p.answeredQIdx) < this.currentQuestionIdx)) {
+                    if (!this.online.isHost || this.online.advanceRequestInFlight) return;
+                    const players = this.getOnlinePlayersArray().filter(p => !p.lastSeen || Date.now() - Number(p.lastSeen) < 60000);
+                    if (!players.length || players.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) {
                         this.online.advancing = false;
                         return;
                     }
-                }
-                this.sound.playClick();
-                this.currentQuestionIdx += 1;
-                if (this.mode === 'online') this.online.advancing = false;
 
-                if (this.mode === 'local') {
-                    this.currentTurnPlayerIdx = (this.currentTurnPlayerIdx + 1) % this.localPlayers.length;
-                }
-
-                if (this.mode === 'online' && this.online.isHost) {
+                    this.online.advanceRequestInFlight = true;
+                    this.online.advancing = true;
+                    const nextIdx = this.currentQuestionIdx + 1;
                     const playersList = this.getOnlinePlayersArray();
-                    if (this.currentQuestionIdx >= this.activeQuestions.length) {
-                        this.online.status = 'finished';
-                        this.publishRetainedRoomState();
-                        this.broadcastRoomEvent({ type: 'FINISH_GAME', players: playersList });
-                        this.finishGame();
-                        return;
-                    } else {
-                        this.publishRetainedRoomState();
-                        this.broadcastRoomEvent({
+                    let movedToNextQuestion = false;
+                    try {
+                        if (nextIdx >= this.activeQuestions.length) {
+                            // Ask the server first. Do not show results unless it confirms everyone is done.
+                            const accepted = await this.broadcastRoomEvent({ type: 'FINISH_GAME', players: playersList });
+                            if (!accepted) return;
+                            this.currentQuestionIdx = nextIdx;
+                            this.online.status = 'finished';
+                            await this.publishRetainedRoomState();
+                            this.finishGame();
+                            return;
+                        }
+
+                        // The server rejects the move if any active player has not answered this question.
+                        const accepted = await this.broadcastRoomEvent({
                             type: 'NEXT_QUESTION',
-                            qIdx: this.currentQuestionIdx,
+                            qIdx: nextIdx,
                             players: playersList
                         });
+                        if (!accepted) return;
+
+                        this.currentQuestionIdx = nextIdx;
+                        movedToNextQuestion = true;
+                        await this.publishRetainedRoomState();
+                        this.renderCurrentQuestion();
+                    } catch (error) {
+                        this.showToast(error.message || 'Δεν συγχρονίστηκε η επόμενη ερώτηση. Δοκιμάστε ξανά.', 'warning');
+                    } finally {
+                        this.online.advanceRequestInFlight = false;
+                        this.online.advancing = false;
+                        if (movedToNextQuestion && this.online.status === 'playing') this.maybeAdvanceOnlineQuestion();
                     }
+                    return;
+                }
+
+                this.sound.playClick();
+                this.currentQuestionIdx += 1;
+                if (this.mode === 'local') {
+                    this.currentTurnPlayerIdx = (this.currentTurnPlayerIdx + 1) % this.localPlayers.length;
                 }
 
                 if (this.currentQuestionIdx >= this.activeQuestions.length) {
@@ -2750,6 +2771,13 @@
             // 7. ΟΛΟΚΛΗΡΩΣΗ ΠΑΙΧΝΙΔΙΟΥ & ΔΗΜΟΣΙΕΥΣΗ ΣΤΟ ΠΑΓΚΟΣΜΙΟ LEADERBOARD
             // =================================================================
             finishGame() {
+                // Firebase may deliver FINISH_GAME more than once (event + room state).
+                // Render results and play end effects only once per game.
+                if (this.online && this.mode === 'online') {
+                    if (this.online.finishHandled) return;
+                    this.online.finishHandled = true;
+                    this.online.status = 'finished';
+                }
                 this.stopTimer();
                 this.sound.playFinish();
                 this.confetti.launch();
@@ -3057,8 +3085,8 @@
             }
 
             // Ο Host διατηρεί την επίσημη κατάσταση του δωματίου σε Retained Topic
-            publishRetainedRoomState() {
-                if (!this.online.roomCode || !this.online.isHost || !window.__JW_CLOUD_BRIDGE__?.enabled) return;
+            async publishRetainedRoomState() {
+                if (!this.online.roomCode || !this.online.isHost || !window.__JW_CLOUD_BRIDGE__?.enabled) return false;
                 const statePayload = {
                     status: this.online.status,
                     questionIds: this.activeQuestions.map(q => q.id),
@@ -3067,17 +3095,29 @@
                     difficulty: this.selectedDifficulty,
                     category: this.online.category || 'all'
                 };
-                window.__JW_CLOUD_BRIDGE__.writeRoom(this.online.roomCode, statePayload).catch(error => this.showToast(error.message || 'Αποτυχία συγχρονισμού δωματίου.', 'warning'));
+                try {
+                    await window.__JW_CLOUD_BRIDGE__.writeRoom(this.online.roomCode, statePayload);
+                    return true;
+                } catch (error) {
+                    this.showToast(error.message || 'Αποτυχία συγχρονισμού δωματίου.', 'warning');
+                    return false;
+                }
             }
 
-            broadcastRoomEvent(eventObj) {
-                if (!this.online.roomCode || !window.__JW_CLOUD_BRIDGE__?.enabled) return;
+            async broadcastRoomEvent(eventObj) {
+                if (!this.online.roomCode || !window.__JW_CLOUD_BRIDGE__?.enabled) return false;
                 const envelope = {
                     ...eventObj,
                     msgId: `ev_${this.online.myId}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
                     senderId: this.online.myId
                 };
-                window.__JW_CLOUD_BRIDGE__.publishRoomEvent(this.online.roomCode, envelope).catch(error => this.showToast(error.message || 'Αποτυχία αποστολής online συμβάντος.', 'warning'));
+                try {
+                    await window.__JW_CLOUD_BRIDGE__.publishRoomEvent(this.online.roomCode, envelope);
+                    return true;
+                } catch (error) {
+                    this.showToast(error.message || 'Αποτυχία αποστολής online συμβάντος.', 'warning');
+                    return false;
+                }
             }
 
             handleIncomingRoomPayload(msg) {
@@ -3101,29 +3141,50 @@
                         if (isNew) {
                             this.sound.playClick();
                             this.showToast(`👋 Ο/Η ${p.name} συνδέθηκε στο δωμάτιο!`, 'success');
-                            if (this.online.isHost) {
-                                this.publishRetainedRoomState();
-                            }
+                            if (this.online.isHost) this.publishRetainedRoomState();
                         }
                         this.renderOnlinePlayersList();
                         if (this.currentView === 'game') this.renderScoreboardStrip();
                     }
                 } else if (msg.type === 'ROOM_STATE') {
                     if (Array.isArray(msg.players)) {
+                        const remoteIds = new Set();
                         for (const p of msg.players) {
                             if (p && p.id && p.id !== this.online.myId) {
+                                remoteIds.add(p.id);
                                 const prev = this.online.playersMap.get(p.id) || {};
                                 this.online.playersMap.set(p.id, { ...prev, ...p });
                             }
                         }
+                        // Firestore room state is the roster authority; remove players who left.
+                        for (const id of this.online.playersMap.keys()) {
+                            if (id !== this.online.myId && !remoteIds.has(id)) this.online.playersMap.delete(id);
+                        }
                         this.renderOnlinePlayersList();
-                        this.maybeAdvanceOnlineQuestion();
+                        if (this.currentView === 'game') this.renderScoreboardStrip();
                     }
-                    // Αν το παιχνίδι ξεκίνησε ήδη (π.χ. καθυστερημένο πακέτο), συγχρονίζουμε αυτόματα!
-                    if (msg.status === 'playing' && this.currentView !== 'game' && Array.isArray(msg.questionIds) && msg.questionIds.length > 0) {
-                        this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, msg.currentQuestionIdx || 0, msg.category || 'all');
+
+                    const stateIdx = Number.isInteger(msg.currentQuestionIdx) ? msg.currentQuestionIdx : 0;
+                    if (msg.status === 'playing' && Array.isArray(msg.questionIds) && msg.questionIds.length > 0) {
+                        this.online.status = 'playing';
+                        if (this.currentView !== 'game') {
+                            this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all');
+                        } else if (stateIdx > this.currentQuestionIdx && stateIdx < this.activeQuestions.length) {
+                            // Recover a missed NEXT_QUESTION event from the authoritative room document.
+                            this.currentQuestionIdx = stateIdx;
+                            this.online.advancing = false;
+                            this.renderCurrentQuestion();
+                        } else if (this.currentView === 'game') {
+                            this.renderScoreboardStrip();
+                        }
+                    } else if (msg.status === 'finished') {
+                        this.online.status = 'finished';
+                        if (this.mode === 'online' && this.currentView === 'game') this.finishGame();
+                    } else if (msg.status === 'lobby') {
+                        this.online.status = 'lobby';
                     }
-                } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.currentView !== 'game') {
+                    if (msg.status === 'playing') this.maybeAdvanceOnlineQuestion();
+                } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.currentView !== 'game' && this.online.status !== 'finished') {
                     this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all');
                 } else if (msg.type === 'PLAYER_ANSWERED' && msg.player) {
                     const p = msg.player;
@@ -3140,9 +3201,12 @@
                             }
                         }
                     }
-                    this.currentQuestionIdx = msg.qIdx;
-                    this.online.advancing = false;
-                    this.renderCurrentQuestion();
+                    const nextIdx = Number(msg.qIdx);
+                    if (Number.isInteger(nextIdx) && nextIdx > this.currentQuestionIdx && nextIdx < this.activeQuestions.length) {
+                        this.currentQuestionIdx = nextIdx;
+                        this.online.advancing = false;
+                        this.renderCurrentQuestion();
+                    }
                 } else if (msg.type === 'FINISH_GAME') {
                     if (Array.isArray(msg.players)) {
                         for (const p of msg.players) {
@@ -3151,6 +3215,7 @@
                             }
                         }
                     }
+                    this.online.status = 'finished';
                     this.finishGame();
                 }
             }
@@ -3159,8 +3224,14 @@
                 const byId = new Map(this.getAllQuestions().map(q => [q.id, q]));
                 const resolved = questionIds.map(id => byId.get(id)).filter(Boolean);
                 if (resolved.length === 0) return;
+                if (resolved.length !== questionIds.length) {
+                    this.showToast('Δεν βρέθηκαν όλες οι κοινές ερωτήσεις στη συσκευή. Ανανεώστε τη σελίδα και ξαναμπείτε στο δωμάτιο.', 'warning');
+                    return;
+                }
 
                 this.online.status = 'playing';
+                this.online.finishHandled = false;
+                this.online.advanceRequestInFlight = false;
                 this.activeQuestions = resolved;
                 this.unusedQuestionPool = [];
                 this.timeLimit = typeof timeLimit === 'number' ? timeLimit : 25;
@@ -3204,14 +3275,15 @@
                 `).join('');
             }
 
-            startOnlineGameAsHost() {
-                if (!this.online.isHost) return;
+            async startOnlineGameAsHost() {
+                if (!this.online.isHost || this.online.status === 'playing') return;
                 this.sound.playClick();
 
                 const diff = document.getElementById('online-difficulty')?.value || 'all';
                 const category = document.getElementById('online-category')?.value || 'all';
                 const requestedCount = parseInt(document.getElementById('online-q-count')?.value || '10', 10);
-                const qCount = Math.max(1, Math.min(1519, Number.isFinite(requestedCount) ? requestedCount : 10));
+                const availableCount = this.getAllQuestions().length;
+                const qCount = Math.max(1, Math.min(availableCount, Number.isFinite(requestedCount) ? requestedCount : 10));
                 const tSec = parseInt(document.getElementById('online-timer-sec')?.value || '25', 10);
 
                 this.selectedDifficulty = diff;
@@ -3223,6 +3295,8 @@
                 const questionIds = selectedQ.map(q => q.id);
 
                 this.online.status = 'playing';
+                this.online.finishHandled = false;
+                this.online.advanceRequestInFlight = false;
                 this.online.category = category;
                 this.online.advancing = false;
                 this.activeQuestions = selectedQ;
@@ -3237,19 +3311,28 @@
                     p.correct = 0;
                     p.answeredQIdx = -1;
                 });
-                this.publishMyRetainedPresence();
 
-                this.publishRetainedRoomState();
-                this.broadcastRoomEvent({
-                    type: 'START_GAME',
-                    questionIds: questionIds,
-                    timeLimit: tSec,
-                    difficulty: diff,
-                    category: category
-                });
-
+                // Show the host's own player immediately; room snapshots will fill in the other players.
                 this.showView('game');
                 this.renderCurrentQuestion();
+                try { await this.publishMyRetainedPresence(); } catch (error) {
+                    this.showToast('Η παρουσία του παίκτη δεν συγχρονίστηκε ακόμη. Θα γίνει νέα προσπάθεια.', 'warning');
+                }
+                const stateSaved = await this.publishRetainedRoomState();
+                if (!stateSaved) {
+                    this.online.status = 'lobby';
+                    this.stopTimer();
+                    this.showView('online-lobby');
+                    return;
+                }
+                // State is saved before the event, so late clients can recover from the room document.
+                await this.broadcastRoomEvent({
+                    type: 'START_GAME',
+                    questionIds,
+                    timeLimit: tSec,
+                    difficulty: diff,
+                    category
+                });
             }
 
             copyRoomCodeOnly() {
