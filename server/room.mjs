@@ -91,20 +91,49 @@ export async function handler(event) {
     const isHost = room.hostUid === user.uid;
 
     if (action === 'presence') {
-      const old = room.players?.[user.uid];
-      if (!old) return json(403, { error: 'Join the room first' });
       const p = body.player || {};
-      const player = {
-        ...old,
-        name: cleanName(p.name || old.name),
-        avatar: String(p.avatar || old.avatar).slice(0, 8),
-        score: Math.max(0, Math.min(1000000, Number(p.score) || 0)),
-        streak: Math.max(0, Math.min(100, Number(p.streak) || 0)),
-        correct: Math.max(0, Math.min(MAX_QUESTIONS, Number(p.correct) || 0)),
-        answeredQIdx: Math.max(-1, Math.min(MAX_QUESTIONS, Number.isFinite(Number(p.answeredQIdx)) ? Number(p.answeredQIdx) : -1)),
-        lastSeen: Date.now()
-      };
-      await ref.update({ [`players.${user.uid}`]: player, updatedAt: FieldValue.serverTimestamp() });
+      // Presence requests can be in flight while an answer is being submitted.
+      // Use a transaction and preserve server-owned game progress so an older
+      // heartbeat can never roll answeredQIdx (or the score) backwards.
+      await db().runTransaction(async tx => {
+        const freshSnap = await tx.get(ref);
+        if (!freshSnap.exists) {
+          const e = new Error('Room not found');
+          e.statusCode = 404;
+          throw e;
+        }
+        const freshRoom = freshSnap.data();
+        const old = freshRoom.players?.[user.uid];
+        if (!old) {
+          const e = new Error('Join the room first');
+          e.statusCode = 403;
+          throw e;
+        }
+        const preserveGameStats = freshRoom.status === 'playing' || freshRoom.status === 'finished';
+        const oldScore = Number(old.score);
+        const oldStreak = Number(old.streak);
+        const oldCorrect = Number(old.correct);
+        const oldAnswered = Number(old.answeredQIdx);
+        const player = {
+          ...old,
+          name: cleanName(p.name || old.name),
+          avatar: String(p.avatar || old.avatar).slice(0, 8),
+          score: preserveGameStats
+            ? Math.max(0, Math.min(1000000, Number.isFinite(oldScore) ? oldScore : 0))
+            : Math.max(0, Math.min(1000000, Number(p.score) || 0)),
+          streak: preserveGameStats
+            ? Math.max(0, Math.min(100, Number.isFinite(oldStreak) ? oldStreak : 0))
+            : Math.max(0, Math.min(100, Number(p.streak) || 0)),
+          correct: preserveGameStats
+            ? Math.max(0, Math.min(MAX_QUESTIONS, Number.isFinite(oldCorrect) ? oldCorrect : 0))
+            : Math.max(0, Math.min(MAX_QUESTIONS, Number(p.correct) || 0)),
+          // Never accept answeredQIdx from a heartbeat. Only PLAYER_ANSWERED
+          // may advance this server-owned marker; a new game resets it to -1.
+          answeredQIdx: Math.max(-1, Math.min(MAX_QUESTIONS, Number.isFinite(oldAnswered) ? oldAnswered : -1)),
+          lastSeen: Date.now()
+        };
+        tx.update(ref, { [`players.${user.uid}`]: player, updatedAt: FieldValue.serverTimestamp() });
+      });
       return json(200, { ok: true });
     }
 
@@ -173,6 +202,33 @@ export async function handler(event) {
         }
 
         const roomUpdate = { updatedAt: FieldValue.serverTimestamp() };
+        const currentIdx = Math.max(0, Number(freshRoom.currentQuestionIdx) || 0);
+
+        // Record a player's answer, answer index, score and heartbeat in the same
+        // transaction as the event. This is the source of truth for the answer barrier.
+        if (payload.type === 'PLAYER_ANSWERED') {
+          if (freshRoom.status !== 'playing') {
+            const e = new Error('Το δωμάτιο δεν βρίσκεται σε ενεργό παιχνίδι.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const reportedIdx = Number(payload.player?.answeredQIdx);
+          if (!Number.isInteger(reportedIdx) || reportedIdx !== currentIdx) {
+            const e = new Error('Η απάντηση αφορά διαφορετική ερώτηση. Ανανεώστε την κατάσταση του δωματίου.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const answerPlayer = payload.player || {};
+          const safeScore = Number(answerPlayer.score);
+          const safeStreak = Number(answerPlayer.streak);
+          const safeCorrect = Number(answerPlayer.correct);
+          roomUpdate[`players.${user.uid}.answeredQIdx`] = currentIdx;
+          roomUpdate[`players.${user.uid}.lastSeen`] = Date.now();
+          if (Number.isFinite(safeScore)) roomUpdate[`players.${user.uid}.score`] = Math.max(0, Math.min(1000000, Math.trunc(safeScore)));
+          if (Number.isFinite(safeStreak)) roomUpdate[`players.${user.uid}.streak`] = Math.max(0, Math.min(100, Math.trunc(safeStreak)));
+          if (Number.isFinite(safeCorrect)) roomUpdate[`players.${user.uid}.correct`] = Math.max(0, Math.min(MAX_QUESTIONS, Math.trunc(safeCorrect)));
+        }
+
         if (payload.type === 'NEXT_QUESTION' || payload.type === 'FINISH_GAME') {
           if (freshRoom.status !== 'playing') {
             const e = new Error('Το δωμάτιο δεν βρίσκεται σε ενεργό παιχνίδι.');
@@ -187,7 +243,6 @@ export async function handler(event) {
             const lastSeen = Number(p.lastSeen);
             return Number.isFinite(lastSeen) && lastSeen > 0 && now - lastSeen <= PLAYER_ACTIVE_WINDOW_MS;
           });
-          const currentIdx = Math.max(0, Number(freshRoom.currentQuestionIdx) || 0);
           if (!roomPlayers.length || roomPlayers.some(p => Number(p.answeredQIdx ?? -1) < currentIdx)) {
             const e = new Error('Περίμενε να απαντήσουν όλοι οι παίκτες πριν προχωρήσει το παιχνίδι.');
             e.statusCode = 409;

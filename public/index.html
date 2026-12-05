@@ -2911,10 +2911,11 @@
                     nextBtn.classList.add('hidden');
                     waitStatus.classList.remove('hidden');
                     waitStatus.textContent = '⏳ Η απάντησή σας καταχωρίστηκε. Περιμένουμε να ολοκληρώσουν και οι υπόλοιποι παίκτες...';
-                    this.publishMyRetainedPresence().then(() => {
-                        this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player: player });
-                        this.maybeAdvanceOnlineQuestion();
-                    }).catch(error => console.warn('Online answer sync:', error));
+                    // The answer event is the authoritative acknowledgement. The server
+                    // persists the answer marker and score atomically before advancing.
+                    this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player: player }).then(accepted => {
+                        if (accepted) this.maybeAdvanceOnlineQuestion();
+                    });
                 } else {
                     waitStatus.classList.add('hidden');
                     nextBtn.classList.remove('hidden');
