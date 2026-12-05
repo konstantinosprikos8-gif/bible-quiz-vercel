@@ -19,5 +19,8 @@ service cloud.firestore {
     match /questionSuggestions/{suggestionId} {
       allow read, write: if false;
     }
+    match /users/{uid}/{document=**} {
+      allow read, write: if false;
+    }
   }
 }

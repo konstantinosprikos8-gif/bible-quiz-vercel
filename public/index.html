@@ -172,7 +172,7 @@
                     <div class="grid grid-cols-3 md:grid-cols-1 gap-2.5 shrink-0">
                         <div class="px-4 py-2.5 rounded-2xl bg-jw-light border border-jw-blue/15 text-center md:text-left">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-jw-muted">Βάση Ερωτήσεων</div>
-                            <div id="home-total-questions" class="text-lg sm:text-xl font-black text-jw-navy">2.019</div>
+                            <div id="home-total-questions" class="text-lg sm:text-xl font-black text-jw-navy">1.769</div>
                         </div>
                         <div class="px-4 py-2.5 rounded-2xl bg-jw-goldLight border border-jw-gold/25 text-center md:text-left">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Ρεκόρ Συνεδρίας</div>
@@ -249,8 +249,22 @@
                 </button>
             </div>
 
-            <!-- Εργαλεία: Παγκόσμιο Leaderboard, Διαχειριστής Ερωτήσεων & Αρχείο -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Εργαλεία: Προσωπική Μελέτη, Leaderboard, Διαχειριστής & Αρχείο -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Προσωπική Καθημερινή Μελέτη -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-2xl shrink-0">📖</div>
+                        <div>
+                            <h3 class="font-bold text-jw-navy text-sm sm:text-base">Η Προσωπική μου Μελέτη</h3>
+                            <p class="text-xs text-jw-muted">Προτάσεις κεφαλαίων και εδαφίων με βάση τα λάθη σου.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="app.openPersonalStudy()" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm transition active:scale-95">
+                        Άνοιγμα καθημερινής μελέτης
+                    </button>
+                </div>
+
                 <!-- Παγκόσμιο Leaderboard -->
                 <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
                     <div class="flex items-center gap-3.5">
@@ -350,7 +364,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">2. Θεματικές Κατηγορίες</h3>
-                        <p class="text-xs text-jw-muted">Διαθέσιμες ερωτήσεις με βάση δυσκολία &amp; κατηγορίες: <strong id="setup-selected-pool-count" class="text-jw-blue">1.519</strong></p>
+                        <p class="text-xs text-jw-muted">Διαθέσιμες ερωτήσεις με βάση δυσκολία &amp; κατηγορίες: <strong id="setup-selected-pool-count" class="text-jw-blue">1.769</strong></p>
                     </div>
                     <div class="flex gap-2">
                         <button type="button" onclick="app.toggleAllCategories(true)" class="px-3 py-1.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold transition">Επιλογή Όλων</button>
@@ -368,7 +382,7 @@
                     <div id="setup-count-presets" class="flex flex-wrap gap-2"></div>
                     <div class="flex items-center gap-3 pt-1">
                         <label for="setup-custom-count" class="text-xs sm:text-sm font-semibold text-jw-muted">Ή ορίστε ακριβή αριθμό:</label>
-                        <input id="setup-custom-count" type="number" min="3" max="1519" value="10" oninput="app.setCustomQuestionCount(this.value)" class="w-24 px-3 py-2 rounded-xl border border-slate-300 font-bold text-jw-navy text-center focus:outline-none focus:border-jw-blue">
+                        <input id="setup-custom-count" type="number" min="3" max="1769" value="10" oninput="app.setCustomQuestionCount(this.value)" class="w-24 px-3 py-2 rounded-xl border border-slate-300 font-bold text-jw-navy text-center focus:outline-none focus:border-jw-blue">
                     </div>
                 </div>
 
@@ -693,12 +707,15 @@
                 <div id="results-stats-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto pt-2"></div>
 
                 <!-- Κουμπιά Ενεργειών Τέλους -->
-                <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+                <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-4">
                     <button type="button" onclick="app.playAgainSameSettings()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
                         🔄 Παίξτε Ξανά
                     </button>
                     <button type="button" onclick="app.openLeaderboard()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-jw-navyDark font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
                         🏆 Παγκόσμιο Leaderboard
+                    </button>
+                    <button type="button" onclick="app.openPersonalStudy()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
+                        📖 Η Προσωπική μου Μελέτη
                     </button>
                     <button type="button" onclick="app.showView('home')" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-jw-light hover:bg-blue-100 text-jw-navy font-extrabold text-sm sm:text-base transition active:scale-95">
                         🏠 Αρχική
@@ -755,7 +772,7 @@
             <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between">
                 <div>
                     <h3 class="font-extrabold text-lg">✍️ Βάση &amp; Διαχειριστής Βιβλικών Ερωτήσεων</h3>
-                    <p class="text-xs text-blue-200">Σύνολο διαθέσιμων ερωτήσεων: <span id="qm-count-label" class="font-bold">1.519</span></p>
+                    <p class="text-xs text-blue-200">Σύνολο διαθέσιμων ερωτήσεων: <span id="qm-count-label" class="font-bold">1.769</span></p>
                 </div>
                 <button type="button" onclick="app.closeQuestionManager()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold">✕</button>
             </div>
@@ -857,6 +874,22 @@
     <!-- =================================================================== -->
     <!-- ΚΥΡΙΩΣ SCRIPT ΕΦΑΡΜΟΓΗΣ & ΒΑΣΗ ΒΙΒΛΙΚΩΝ ΕΡΩΤΗΣΕΩΝ             -->
     <!-- =================================================================== -->
+    <!-- MODAL: ΠΡΟΣΩΠΙΚΗ ΚΑΘΗΜΕΡΙΝΗ ΜΕΛΕΤΗ -->
+    <div id="personal-study-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-pop">
+            <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="font-extrabold text-lg sm:text-xl">📖 Η Προσωπική μου Μελέτη</h3>
+                    <p class="text-xs text-blue-200">Καθημερινή επανάληψη βασισμένη στις δικές σου απαντήσεις</p>
+                </div>
+                <button type="button" onclick="app.closePersonalStudy()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold">✕</button>
+            </div>
+            <div id="personal-study-content" class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+                <div class="text-center text-sm text-jw-muted py-8">⏳ Φόρτωση της προσωπικής σου μελέτης...</div>
+            </div>
+        </div>
+    </div>
+
     <script src="/firebase-config.js"></script>
     <script>window.__JW_CLOUD_BRIDGE_READY__ = new Promise(resolve => window.addEventListener('jw-cloud-bridge-ready', resolve, { once: true }));</script>
     <script type="module">
@@ -932,6 +965,15 @@
             },
             async writeLeaderboardEntry(_entryId, entry) { return this.api('/api/leaderboard', { ...entry, runId: entry.id, correct: entry.correct, totalQuestions: entry.totalQuestions }); },
             async submitQuestionSuggestion(suggestion) { return this.api('/api/suggestions', { action: 'submit', suggestion }); },
+            async saveStudyMatch(match) { return this.api('/api/study', { action: 'save', match }); },
+            async fetchPersonalStudy() {
+                if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
+                const token = await this.user.getIdToken();
+                const response = await fetch('/api/study', { headers: { Authorization: `Bearer ${token}` } });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Δεν ήταν δυνατή η φόρτωση της προσωπικής μελέτης.');
+                return data;
+            },
             async listQuestionSuggestions() { const token = await this.user.getIdToken(); const r = await fetch('/api/suggestions?action=list', { headers: { Authorization: `Bearer ${token}` } }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Δεν ήταν δυνατή η φόρτωση προτάσεων'); return d.items || []; }
         };
         window.dispatchEvent(new Event('jw-cloud-bridge-ready'));
@@ -1897,6 +1939,12 @@
                 this.customQuestions = [];
                 this.soloRecord = 0;
                 this.gamesPlayed = 0;
+                this.studyAnswers = [];
+                this.studyMatchId = null;
+                this.studyMode = null;
+                this.studySaveStarted = false;
+                this.studySaved = false;
+                this.studySavePromise = null;
 
                 // Κατάσταση Ενεργού Παιχνιδιού
                 this.currentView = 'home';
@@ -2358,6 +2406,154 @@
             }
 
             // =================================================================
+            // ΠΡΟΣΩΠΙΚΗ ΜΕΛΕΤΗ: ΚΑΤΑΓΡΑΦΗ ΑΠΑΝΤΗΣΕΩΝ & ΠΡΟΤΑΣΕΙΣ
+            // =================================================================
+            beginStudyTracking() {
+                this.studyAnswers = [];
+                this.studyMode = this.mode;
+                this.studyMatchId = `match_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+                this.studySaveStarted = false;
+                this.studySaved = false;
+                this.studySavePromise = null;
+            }
+
+            async savePersonalStudyMatch() {
+                if (this.studySaved) return true;
+                if (this.studySavePromise) return this.studySavePromise;
+                if (this.studySaveStarted || !['solo', 'online'].includes(this.studyMode) || !this.studyAnswers.length) return false;
+                this.studySaveStarted = true;
+                const player = this.getCurrentActivePlayer();
+                const answerRows = this.studyAnswers;
+                const match = {
+                    id: this.studyMatchId || `match_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`,
+                    mode: this.studyMode,
+                    score: Math.max(0, Number(player?.score) || 0),
+                    difficulty: ['easy', 'medium', 'hard', 'all'].includes(this.selectedDifficulty) ? this.selectedDifficulty : 'all',
+                    answers: answerRows.map(a => ({ reference: a.reference, category: a.category, isCorrect: a.isCorrect })),
+                    mistakes: answerRows.filter(a => !a.isCorrect).map(a => ({
+                        questionId: a.questionId,
+                        question: a.question,
+                        options: a.options,
+                        selectedIdx: a.selectedIdx,
+                        correctIdx: a.correctIdx,
+                        selectedAnswer: a.selectedAnswer,
+                        correctAnswer: a.correctAnswer,
+                        reference: a.reference,
+                        explanation: a.explanation,
+                        category: a.category,
+                        difficulty: a.difficulty
+                    }))
+                };
+                this.studySavePromise = (async () => {
+                    try {
+                        if (!window.__JW_CLOUD_BRIDGE__?.enabled) throw new Error('Δεν υπάρχει σύνδεση με το Firebase. Έλεγξε τη σύνδεση και δοκίμασε ξανά.');
+                        await window.__JW_CLOUD_BRIDGE__.saveStudyMatch(match);
+                        this.studySaved = true;
+                        return true;
+                    } catch (error) {
+                        this.studySaveStarted = false;
+                        this.studySavePromise = null;
+                        console.error('Personal study save failed:', error);
+                        this.showToast('Δεν αποθηκεύτηκαν ακόμη τα στοιχεία μελέτης. Μπορείς να δοκιμάσεις ξανά από την Προσωπική Μελέτη.', 'warning');
+                        return false;
+                    }
+                })();
+                return this.studySavePromise;
+            }
+
+            openPersonalStudy() {
+                this.sound.playClick();
+                const modal = document.getElementById('personal-study-modal');
+                const content = document.getElementById('personal-study-content');
+                if (!modal || !content) return;
+                modal.classList.remove('hidden');
+                content.innerHTML = '<div class="text-center text-sm text-jw-muted py-8">⏳ Φόρτωση της προσωπικής σου μελέτης...</div>';
+                this.loadPersonalStudy();
+            }
+
+            closePersonalStudy() {
+                this.sound.playClick();
+                document.getElementById('personal-study-modal')?.classList.add('hidden');
+            }
+
+            async loadPersonalStudy() {
+                const content = document.getElementById('personal-study-content');
+                if (!content) return;
+                try {
+                    if (this.studyAnswers?.length && ['solo', 'online'].includes(this.studyMode) && !this.studySaved) {
+                        await this.savePersonalStudyMatch();
+                    }
+                    const data = await window.__JW_CLOUD_BRIDGE__?.fetchPersonalStudy();
+                    if (!data) throw new Error('Η σύνδεση Firebase δεν είναι διαθέσιμη.');
+                    this.renderPersonalStudy(data);
+                } catch (error) {
+                    content.innerHTML = `<div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">${this.escapeStudyHtml(error.message || 'Δεν ήταν δυνατή η φόρτωση της προσωπικής μελέτης.')}</div><button type="button" onclick="app.loadPersonalStudy()" class="px-4 py-2.5 rounded-xl bg-jw-navy text-white text-sm font-bold">🔄 Δοκιμή ξανά</button>`;
+                }
+            }
+
+            escapeStudyHtml(value) {
+                return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+            }
+
+            renderPersonalStudy(data) {
+                const content = document.getElementById('personal-study-content');
+                if (!content) return;
+                const matches = Array.isArray(data.matches) ? data.matches : [];
+                const mistakes = Array.isArray(data.mistakes) ? data.mistakes : [];
+                const topics = Array.isArray(data.topChapters) ? data.topChapters : [];
+                const books = Array.isArray(data.bookStats) ? data.bookStats : [];
+                const esc = value => this.escapeStudyHtml(value);
+                const totalMatches = matches.length;
+                const totalWrong = matches.reduce((sum, item) => sum + (Number(item.mistakesCount) || 0), 0);
+                const totalQuestions = matches.reduce((sum, item) => sum + (Number(item.totalQuestions) || 0), 0);
+                const totalCorrect = matches.reduce((sum, item) => sum + (Number(item.correct) || 0), 0);
+                const accuracy = totalQuestions ? Math.round(totalCorrect / totalQuestions * 100) : 0;
+                let dailyPlan = '';
+                if (topics.length) {
+                    const rotatingTopics = topics.slice(0, Math.min(3, topics.length));
+                    const dayIndex = Math.floor(Date.now() / 86400000) % rotatingTopics.length;
+                    const focus = rotatingTopics[dayIndex];
+                    const chapterLabel = focus.chapter ? `κεφάλαιο ${focus.chapter}` : 'το συγκεκριμένο βιβλικό σημείο';
+                    const refs = (focus.references || []).slice(0, 4);
+                    dailyPlan = `
+                        <div class="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-3">
+                            <div class="flex items-center gap-2"><span class="text-2xl">🌱</span><h4 class="font-extrabold text-jw-navy text-lg">Η σημερινή σου μελέτη</h4></div>
+                            <p class="text-sm text-slate-700">Με βάση τις απαντήσεις σου, αξίζει να επαναλάβεις το βιβλίο <strong>${esc(focus.book)}</strong>, ${esc(chapterLabel)}.</p>
+                            ${refs.length ? `<div><div class="text-xs font-extrabold text-emerald-900 mb-1">Εδάφια για ξαναδιάβασμα</div><div class="flex flex-wrap gap-2">${refs.map(ref => `<span class="rounded-full bg-white border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-900">${esc(ref)}</span>`).join('')}</div></div>` : ''}
+                            <div class="rounded-2xl bg-white/80 p-3 text-sm text-slate-700"><strong>Μικρή πρόταση:</strong> Διάβασε το κεφάλαιο με ηρεμία, προσπάθησε να θυμηθείς τα βασικά γεγονότα και εξήγησε με δικά σου λόγια τι διδάσκεις από τα εδάφια. Έπειτα ξανακοίτα τις ερωτήσεις που έχασες.</div>
+                            <p class="text-[11px] text-emerald-900">Η πρόταση ανανεώνεται καθημερινά και προσαρμόζεται στα πρόσφατα λάθη σου.</p>
+                        </div>`;
+                } else if (totalMatches) {
+                    dailyPlan = `<div class="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-2"><h4 class="font-extrabold text-jw-navy text-lg">🌱 Συνέχισε τη μελέτη σου!</h4><p class="text-sm text-slate-700">Μέχρι στιγμής δεν εντοπίστηκαν επαναλαμβανόμενα λάθη με σαφή βιβλική παραπομπή. Συνέχισε να παίζεις και θα προσαρμόζουμε τις προτάσεις στις απαντήσεις σου.</p></div>`;
+                } else {
+                    dailyPlan = `<div class="rounded-3xl border border-blue-200 bg-jw-light/70 p-5 space-y-2"><h4 class="font-extrabold text-jw-navy text-lg">🌱 Η μελέτη σου θα ξεκινήσει εδώ</h4><p class="text-sm text-slate-700">Παίξε έναν ατομικό ή online αγώνα. Θα καταγράψουμε τις λανθασμένες απαντήσεις σου και θα σου προτείνουμε συγκεκριμένα βιβλία, κεφάλαια και εδάφια για επανάληψη.</p></div>`;
+                }
+                const bookHtml = books.length ? books.slice(0, 5).map(book => {
+                    const pct = book.attempted ? Math.round(book.correct / book.attempted * 100) : 0;
+                    return `<div class="flex items-center justify-between gap-3 border-b border-slate-100 py-2 last:border-0"><div class="min-w-0"><div class="font-bold text-sm text-jw-navy">${esc(book.book)}</div><div class="text-[11px] text-jw-muted">${Number(book.wrong)||0} λάθη σε ${Number(book.attempted)||0} ερωτήσεις</div></div><div class="text-sm font-extrabold ${pct < 60 ? 'text-amber-700' : 'text-emerald-700'}">${pct}% σωστά</div></div>`;
+                }).join('') : '<p class="text-xs text-jw-muted">Θα εμφανιστούν εδώ αφού ολοκληρώσεις αγώνες.</p>';
+                const mistakeHtml = mistakes.length ? mistakes.slice(0, 12).map(item => `
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[11px] font-bold text-jw-muted">${esc(item.category || 'Βιβλική ερώτηση')}</span><span class="text-[11px] font-bold text-jw-blue">📖 ${esc(item.reference || 'Χωρίς παραπομπή')}</span></div>
+                        <p class="font-bold text-sm text-jw-navy">${esc(item.question)}</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"><div class="rounded-xl bg-rose-50 p-2 text-rose-900"><strong>Η απάντησή σου:</strong> ${esc(item.selectedAnswer || 'Δεν απαντήθηκε')}</div><div class="rounded-xl bg-emerald-50 p-2 text-emerald-900"><strong>Σωστή απάντηση:</strong> ${esc(item.correctAnswer || '')}</div></div>
+                        ${item.explanation ? `<p class="text-xs text-slate-600 leading-relaxed">${esc(item.explanation)}</p>` : ''}
+                    </article>`).join('') : '<p class="text-xs text-jw-muted">Δεν υπάρχουν ακόμη λάθη για επανάληψη. Καλή προσπάθεια!</p>';
+                content.innerHTML = `
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><div class="text-[10px] font-bold text-jw-muted">ΠΡΟΣΦΑΤΟΙ ΑΓΩΝΕΣ (ΕΩΣ 100)</div><div class="text-xl font-black text-jw-navy">${totalMatches}</div></div>
+                        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><div class="text-[10px] font-bold text-jw-muted">ΕΡΩΤΗΣΕΙΣ (ΕΩΣ 100 ΑΓΩΝΕΣ)</div><div class="text-xl font-black text-jw-navy">${totalQuestions}</div></div>
+                        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3"><div class="text-[10px] font-bold text-emerald-800">ΣΩΣΤΕΣ (ΕΩΣ 100 ΑΓΩΝΕΣ)</div><div class="text-xl font-black text-emerald-700">${totalCorrect}</div></div>
+                        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3"><div class="text-[10px] font-bold text-amber-800">ΕΠΙΤΥΧΙΑ (ΕΩΣ 100 ΑΓΩΝΕΣ)</div><div class="text-xl font-black text-amber-700">${accuracy}%</div></div>
+                    </div>
+                    <p class="text-[11px] text-jw-muted">Η προσωπική καταγραφή περιλαμβάνει ατομικούς και online αγώνες. Τα στοιχεία συνδέονται με τον ανώνυμο λογαριασμό Firebase αυτού του browser· οι τοπικοί αγώνες ομάδων στην ίδια συσκευή δεν αποδίδονται σε συγκεκριμένο παίκτη.</p>
+                    ${dailyPlan}
+                    <section class="rounded-3xl border border-slate-200 p-5 space-y-3"><div><h4 class="font-extrabold text-jw-navy">📚 Βιβλία για περισσότερη επανάληψη</h4><p class="text-xs text-jw-muted">Με βάση τις επιδόσεις σου στους πρόσφατους αποθηκευμένους αγώνες.</p></div>${bookHtml}</section>
+                    <section class="space-y-3"><div><h4 class="font-extrabold text-jw-navy">📝 Ερωτήσεις που χρειάζονται επανάληψη</h4><p class="text-xs text-jw-muted">Βλέπεις τη δική σου απάντηση, τη σωστή απάντηση και τη βιβλική παραπομπή.</p></div>${mistakeHtml}</section>
+                    <div class="flex justify-end"><button type="button" onclick="app.loadPersonalStudy()" class="px-4 py-2.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold">🔄 Ανανέωση στοιχείων</button></div>`;
+            }
+
+            // =================================================================
             // 6. ΕΝΑΡΞΗ & ΡΟΗ ΠΑΙΧΝΙΔΙΟΥ
             // =================================================================
             startLocalOrSoloGame() {
@@ -2374,6 +2570,15 @@
                 this.currentQuestionIdx = 0;
                 this.currentTurnPlayerIdx = 0;
                 this.lifelines = { fifty: false, hint: false, swap: false };
+                if (this.mode === 'solo') this.beginStudyTracking();
+                else {
+                    this.studyAnswers = [];
+                    this.studyMatchId = null;
+                    this.studyMode = null;
+                    this.studySaveStarted = false;
+                    this.studySaved = false;
+                    this.studySavePromise = null;
+                }
 
                 if (this.mode === 'solo') {
                     this.soloPlayer = { id: 'solo', name: 'Εσείς', avatar: '🎯', score: 0, streak: 0, correct: 0 };
@@ -2605,6 +2810,22 @@
                 const q = this.activeQuestions[this.currentQuestionIdx];
                 const isCorrect = selectedIdx === q.correct;
                 const player = this.getCurrentActivePlayer();
+                if (['solo', 'online'].includes(this.mode)) {
+                    this.studyAnswers.push({
+                        questionId: String(q.id ?? this.currentQuestionIdx).slice(0, 80),
+                        question: String(q.question || '').slice(0, 500),
+                        options: Array.isArray(q.options) ? q.options.slice(0, 4).map(x => String(x || '').slice(0, 180)) : [],
+                        selectedIdx: Number.isInteger(selectedIdx) ? selectedIdx : -1,
+                        correctIdx: Number(q.correct),
+                        selectedAnswer: selectedIdx >= 0 ? String(q.options?.[selectedIdx] || '') : 'Δεν απαντήθηκε (έληξε ο χρόνος)',
+                        correctAnswer: String(q.options?.[q.correct] || ''),
+                        reference: String(q.reference || '').slice(0, 100),
+                        explanation: String(q.explanation || '').slice(0, 500),
+                        category: String(q.category || '').slice(0, 100),
+                        difficulty: ['easy', 'medium', 'hard'].includes(q.difficulty) ? q.difficulty : 'medium',
+                        isCorrect
+                    });
+                }
                 const diffMult = (this.difficultyMeta[q.difficulty]?.mult) || 1.0;
 
                 let pointsEarned = 0;
@@ -2782,6 +3003,7 @@
                 this.sound.playFinish();
                 this.confetti.launch();
 
+                if (['solo', 'online'].includes(this.studyMode)) this.savePersonalStudyMatch();
                 this.gamesPlayed += 1;
 
                 let ranking = [];
@@ -3232,6 +3454,7 @@
                 this.online.status = 'playing';
                 this.online.finishHandled = false;
                 this.online.advanceRequestInFlight = false;
+                this.beginStudyTracking();
                 this.activeQuestions = resolved;
                 this.unusedQuestionPool = [];
                 this.timeLimit = typeof timeLimit === 'number' ? timeLimit : 25;
@@ -3297,6 +3520,7 @@
                 this.online.status = 'playing';
                 this.online.finishHandled = false;
                 this.online.advanceRequestInFlight = false;
+                this.beginStudyTracking();
                 this.online.category = category;
                 this.online.advancing = false;
                 this.activeQuestions = selectedQ;
