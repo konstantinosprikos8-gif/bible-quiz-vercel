@@ -129,6 +129,10 @@
                     <span>❓</span>
                     <span class="hidden md:inline">Οδηγίες</span>
                 </button>
+                <button type="button" onclick="app.openBugReport()" class="px-2.5 sm:px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 active:scale-95 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Αναφορά προβλήματος">
+                    <span>🐞</span>
+                    <span class="hidden md:inline">Αναφορά</span>
+                </button>
                 <button type="button" id="btn-home-nav" onclick="app.confirmGoHome()" class="hidden px-3 py-2 rounded-xl bg-jw-blue hover:bg-jw-blueHover active:scale-95 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition shadow-xs">
                     <span>🏠</span>
                     <span class="hidden sm:inline">Αρχική</span>
@@ -172,7 +176,7 @@
                     <div class="grid grid-cols-3 md:grid-cols-1 gap-2.5 shrink-0">
                         <div class="px-4 py-2.5 rounded-2xl bg-jw-light border border-jw-blue/15 text-center md:text-left">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-jw-muted">Βάση Ερωτήσεων</div>
-                            <div id="home-total-questions" class="text-lg sm:text-xl font-black text-jw-navy">1.981</div>
+                            <div id="home-total-questions" class="text-lg sm:text-xl font-black text-jw-navy">1.991</div>
                         </div>
                         <div class="px-4 py-2.5 rounded-2xl bg-jw-goldLight border border-jw-gold/25 text-center md:text-left">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Ρεκόρ Συνεδρίας</div>
@@ -364,7 +368,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">2. Θεματικές Κατηγορίες</h3>
-                        <p class="text-xs text-jw-muted">Διαθέσιμες ερωτήσεις με βάση δυσκολία &amp; κατηγορίες: <strong id="setup-selected-pool-count" class="text-jw-blue">1.981</strong></p>
+                        <p class="text-xs text-jw-muted">Διαθέσιμες ερωτήσεις με βάση δυσκολία &amp; κατηγορίες: <strong id="setup-selected-pool-count" class="text-jw-blue">1.991</strong></p>
                     </div>
                     <div class="flex gap-2">
                         <button type="button" onclick="app.toggleAllCategories(true)" class="px-3 py-1.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold transition">Επιλογή Όλων</button>
@@ -635,6 +639,12 @@
                     </div>
                 </div>
 
+                <!-- Προαιρετική εικόνα ερώτησης (τοπικό αρχείο, χωρίς εξωτερικό host) -->
+                <figure id="game-question-image-wrapper" class="hidden rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <img id="game-question-image" src="" alt="Ενδεικτική βιβλική εικονογράφηση" class="w-full max-h-72 object-contain p-2" loading="lazy" decoding="async">
+                    <figcaption class="px-3 pb-3 text-center text-[10px] font-semibold text-slate-500">Ενδεικτική εικονογράφηση — όχι ιστορικό πορτρέτο</figcaption>
+                </figure>
+
                 <!-- Κείμενο Ερώτησης -->
                 <h2 id="game-question-text" class="text-lg sm:text-2xl font-extrabold text-jw-navy leading-snug">
                     Φόρτωση ερώτησης...
@@ -773,7 +783,7 @@
             <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between">
                 <div>
                     <h3 class="font-extrabold text-lg">✍️ Βάση &amp; Διαχειριστής Βιβλικών Ερωτήσεων</h3>
-                    <p class="text-xs text-blue-200">Σύνολο διαθέσιμων ερωτήσεων: <span id="qm-count-label" class="font-bold">1.981</span></p>
+                    <p class="text-xs text-blue-200">Σύνολο διαθέσιμων ερωτήσεων: <span id="qm-count-label" class="font-bold">1.991</span></p>
                 </div>
                 <button type="button" onclick="app.closeQuestionManager()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold">✕</button>
             </div>
@@ -797,6 +807,13 @@
                     <div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-jw-navy text-sm">📥 Προτάσεις που έλαβα</h4><p class="text-xs text-jw-muted">Ο διαχειριστής μπορεί να δει εδώ τις προτάσεις μετά τη σύνδεση του λογαριασμού του.</p></div><div class="flex flex-wrap gap-2"><button type="button" onclick="app.copyAdminUid()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-jw-navy text-xs font-bold">Αντιγραφή ID διαχειριστή</button><button type="button" onclick="app.loadQuestionSuggestions()" class="px-4 py-2 rounded-xl bg-jw-light text-jw-navy text-xs font-bold">Φόρτωση προτάσεων</button></div></div>
                     <div id="qm-suggestions" class="space-y-2 text-xs text-jw-muted">Δεν έχουν φορτωθεί προτάσεις.</div>
                 </div>
+                <div class="bg-white rounded-2xl border border-rose-200 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div><h4 class="font-extrabold text-jw-navy text-sm">🐞 Αναφορές προβλημάτων</h4><p class="text-xs text-jw-muted">Οι αναφορές των παικτών αποθηκεύονται σε ιδιωτικά εισερχόμενα, ορατά μόνο στον διαχειριστή.</p></div>
+                        <button type="button" onclick="app.loadBugReports()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold">Φόρτωση αναφορών</button>
+                    </div>
+                    <div id="qm-bug-reports" class="space-y-2 text-xs text-jw-muted">Δεν έχουν φορτωθεί αναφορές.</div>
+                </div>
 
                 <!-- Αναζήτηση & Λίστα Υπαρχουσών Ερωτήσεων -->
                 <div class="space-y-3">
@@ -807,6 +824,24 @@
                     <div id="qm-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ΑΝΑΦΟΡΑ ΠΡΟΒΛΗΜΑΤΟΣ / ΛΑΘΟΥΣ                                       -->
+    <!-- =================================================================== -->
+    <div id="bug-report-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl animate-pop space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <div><h3 class="font-extrabold text-lg text-jw-navy">🐞 Αναφορά προβλήματος</h3><p class="text-xs text-jw-muted mt-1">Βοήθησέ μας να βελτιώσουμε το Βιβλικό Κουίζ.</p></div>
+                <button type="button" onclick="app.closeBugReport()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+            </div>
+            <div class="rounded-xl bg-jw-light p-3 text-xs text-jw-navy">Η αναφορά θα αποθηκευτεί με ασφάλεια και θα εμφανιστεί στα ιδιωτικά εισερχόμενα του διαχειριστή. Μην γράφεις κωδικούς ή ευαίσθητα προσωπικά στοιχεία.</div>
+            <div><label for="bug-report-type" class="block text-xs font-bold text-jw-muted mb-1.5">Τι θέλεις να αναφέρεις;</label><select id="bug-report-type" class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white text-sm"><option value="bug">Τεχνικό πρόβλημα / bug</option><option value="wrong_question">Λάθος ή ασαφής ερώτηση</option><option value="suggestion">Ιδέα / πρόταση βελτίωσης</option><option value="other">Άλλο</option></select></div>
+            <div><label for="bug-report-title" class="block text-xs font-bold text-jw-muted mb-1.5">Σύντομος τίτλος</label><input id="bug-report-title" maxlength="120" class="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm" placeholder="π.χ. Δεν προχωράει η επόμενη ερώτηση"></div>
+            <div><label for="bug-report-details" class="block text-xs font-bold text-jw-muted mb-1.5">Περιγραφή</label><textarea id="bug-report-details" maxlength="3000" rows="5" class="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm" placeholder="Τι συνέβη; Τι περίμενες να γίνει; Αν μπορείς, γράψε τα βήματα που το προκαλούν."></textarea></div>
+            <div><label for="bug-report-contact" class="block text-xs font-bold text-jw-muted mb-1.5">Στοιχείο επικοινωνίας (προαιρετικό)</label><input id="bug-report-contact" maxlength="120" class="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm" placeholder="Email ή όνομα, μόνο αν θέλεις απάντηση"></div>
+            <div class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end"><button type="button" onclick="app.closeBugReport()" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Ακύρωση</button><button type="button" onclick="app.submitBugReport()" class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold">📨 Αποστολή αναφοράς</button></div>
         </div>
     </div>
 
@@ -975,7 +1010,17 @@
                 if (!response.ok) throw new Error(data.error || 'Δεν ήταν δυνατή η φόρτωση της προσωπικής μελέτης.');
                 return data;
             },
-            async listQuestionSuggestions() { const token = await this.user.getIdToken(); const r = await fetch('/api/suggestions?action=list', { headers: { Authorization: `Bearer ${token}` } }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Δεν ήταν δυνατή η φόρτωση προτάσεων'); return d.items || []; }
+            async listQuestionSuggestions() { const token = await this.user.getIdToken(); const r = await fetch('/api/suggestions?action=list', { headers: { Authorization: `Bearer ${token}` } }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Δεν ήταν δυνατή η φόρτωση προτάσεων'); return d.items || []; },
+            async submitBugReport(report) { return this.api('/api/bug-reports', { action: 'submit', report }); },
+            async listBugReports() {
+                if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
+                const token = await this.user.getIdToken();
+                const r = await fetch('/api/bug-reports', { headers: { Authorization: `Bearer ${token}` } });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.error || 'Δεν ήταν δυνατή η φόρτωση αναφορών.');
+                return d.items || [];
+            },
+            async updateBugReport(id, status) { return this.api('/api/bug-reports', { action: 'update', id, status }); }
         };
         window.dispatchEvent(new Event('jw-cloud-bridge-ready'));
     </script>
@@ -1824,6 +1869,21 @@
 
         BUILTIN_QUESTIONS.push(...QUESTION_BANK_REFRESH_2026);
 
+        // Νέες ερωτήσεις οπτικής αναγνώρισης με πρωτότυπες, τοπικές εικονογραφήσεις SVG.
+        const IMAGE_QUESTIONS_2026 = [
+          { id: 'image_2026_001', category: 'Βιβλικά Πρόσωπα', difficulty: 'easy', questionType: 'image_choice', image: '/images/david-sling.svg', imageAlt: 'Εικονογράφηση σφεντόνας και πέτρας', question: 'Ποιο βιβλικό πρόσωπο συνδέεται με τη σφεντόνα και την πέτρα της εικόνας;', options: ['Δαβίδ', 'Σαούλ', 'Γεδεών', 'Ιωνάς'], correct: 0, reference: '1 Σαμουήλ 17:40, 45-50', explanation: 'Ο Δαβίδ χρησιμοποίησε σφεντόνα και πέτρα όταν αντιμετώπισε τον Γολιάθ.' },
+          { id: 'image_2026_002', category: 'Βιβλικά Πρόσωπα', difficulty: 'easy', questionType: 'image_choice', image: '/images/moses-tablets.svg', imageAlt: 'Εικονογράφηση δύο πέτρινων πλακών', question: 'Με ποιο πρόσωπο συνδέονται οι δύο πέτρινες πλάκες της εικόνας;', options: ['Ααρών', 'Μωυσής', 'Ιησούς του Ναυή', 'Ηλίας'], correct: 1, reference: 'Έξοδος 31:18· 34:1, 4', explanation: 'Ο Μωυσής έλαβε τις πέτρινες πλάκες με τις Δέκα Εντολές.' },
+          { id: 'image_2026_003', category: 'Βιβλικά Πρόσωπα', difficulty: 'medium', questionType: 'image_choice', image: '/images/esther-crown.svg', imageAlt: 'Εικονογράφηση βασιλικού στέμματος', question: 'Ποια γυναίκα της Βίβλου έγινε βασίλισσα της Περσίας και έδειξε θάρρος για να προστατέψει τον λαό της;', options: ['Ρουθ', 'Δεββώρα', 'Εσθήρ', 'Αβιγαία'], correct: 2, reference: 'Εσθήρ 4:14-16· 7:3-6', explanation: 'Η Εσθήρ διακινδύνευσε τη ζωή της για να μιλήσει στον βασιλιά υπέρ του λαού της.' },
+          { id: 'image_2026_004', category: 'Γεγονότα & Θαύματα', difficulty: 'easy', questionType: 'image_choice', image: '/images/noah-ark.svg', imageAlt: 'Εικονογράφηση κιβωτού σε νερά', question: 'Ποιο βιβλικό γεγονός παρουσιάζει συμβολικά η εικόνα;', options: ['Η διάβαση της Ερυθράς Θάλασσας', 'Ο Κατακλυσμός και η κιβωτός', 'Η πτώση της Ιεριχώ', 'Η διάβαση του Ιορδάνη'], correct: 1, reference: 'Γένεση 6:13-22· 7:17-23', explanation: 'Ο Νώε κατασκεύασε την κιβωτό σύμφωνα με τις οδηγίες του Θεού και μπήκε σε αυτήν με την οικογένειά του και τα ζώα.' },
+          { id: 'image_2026_005', category: 'Παραβολές & Διδασκαλίες του Ιησού', difficulty: 'medium', questionType: 'image_choice', image: '/images/oil-lamps.svg', imageAlt: 'Εικονογράφηση αναμμένων λυχναριών λαδιού', question: 'Ποια παραβολή του Ιησού θυμίζουν τα λυχνάρια της εικόνας;', options: ['Ο καλός Σαμαρείτης', 'Τα ταλέντα', 'Οι δέκα παρθένες', 'Ο άσωτος γιος'], correct: 2, reference: 'Ματθαίος 25:1-13', explanation: 'Στην παραβολή, οι φρόνιμες παρθένες είχαν προνοήσει να έχουν λάδι για τα λυχνάρια τους.' },
+          { id: 'image_2026_006', category: 'Γεγονότα & Θαύματα', difficulty: 'easy', questionType: 'image_choice', image: '/images/fish-bread.svg', imageAlt: 'Εικονογράφηση ψαριών και ψωμιών σε καλάθι', question: 'Ποιο θαύμα του Ιησού συνδέεται με τα ψάρια και τα ψωμιά της εικόνας;', options: ['Η μετατροπή του νερού σε κρασί', 'Ο χορτασμός των πέντε χιλιάδων', 'Η θεραπεία των δέκα λεπρών', 'Η ηρεμία της καταιγίδας'], correct: 1, reference: 'Ματθαίος 14:15-21', explanation: 'Ο Ιησούς χρησιμοποίησε πέντε ψωμιά και δύο ψάρια για να θρέψει μεγάλο πλήθος.' },
+          { id: 'image_2026_007', category: 'Βιβλία & Προφητείες', difficulty: 'hard', questionType: 'image_choice', image: '/images/sealed-scroll.svg', imageAlt: 'Εικονογράφηση σφραγισμένου κυλίνδρου', question: 'Σε ποιο βιβλίο περιγράφεται ένας συμβολικός κύλινδρος με εφτά σφραγίδες;', options: ['Ψαλμοί', 'Παροιμίες', 'Αποκάλυψη', 'Ρουθ'], correct: 2, reference: 'Αποκάλυψη 5:1-5', explanation: 'Η Αποκάλυψη περιγράφει έναν κύλινδρο γραμμένο και από τις δύο πλευρές, σφραγισμένο με εφτά σφραγίδες.' },
+          { id: 'image_2026_008', category: 'Βιβλικά Πρόσωπα', difficulty: 'medium', questionType: 'image_choice', image: '/images/samson-columns.svg', imageAlt: 'Εικονογράφηση δύο κιόνων ναού', question: 'Ποιος άντρας συνδέεται με την ανατροπή των κιόνων ενός ναού;', options: ['Σαμψών', 'Σολομών', 'Σαμουήλ', 'Σαούλ'], correct: 0, reference: 'Κριτές 16:25-30', explanation: 'Ο Σαμψών έσπρωξε τους δύο κεντρικούς κίονες και ο ναός κατέρρευσε.' },
+          { id: 'image_2026_009', category: 'Βιβλικά Πρόσωπα', difficulty: 'medium', questionType: 'image_choice', image: '/images/ruth-wheat.svg', imageAlt: 'Εικονογράφηση στάχυων σε χωράφι', question: 'Ποια γυναίκα μάζευε στάχυα στο χωράφι του Βοόζ για να φροντίσει τον εαυτό της και τη Ναομί;', options: ['Ρουθ', 'Εσθήρ', 'Άννα', 'Μαριάμ'], correct: 0, reference: 'Ρουθ 2:2-5, 17-18', explanation: 'Η Ρουθ πήγε να μαζέψει στάχυα και ο Βοόζ τής έδειξε καλοσύνη.' },
+          { id: 'image_2026_010', category: 'Βιβλικά Πρόσωπα', difficulty: 'easy', questionType: 'image_choice', image: '/images/jonah-fish.svg', imageAlt: 'Εικονογράφηση μεγάλου ψαριού και μικρού πλοίου', question: 'Ποιος προφήτης προσπάθησε να αποφύγει την αποστολή του προς τη Νινευή και βρέθηκε μέσα σε ένα μεγάλο ψάρι;', options: ['Αμώς', 'Ιωνάς', 'Ναούμ', 'Μιχαίας'], correct: 1, reference: 'Ιωνάς 1:1-3, 17· 2:10', explanation: 'Ο Ιωνάς προσπάθησε να φύγει προς την αντίθετη κατεύθυνση, αλλά ο Ιεχωβά τον διόρθωσε και τελικά πήγε στη Νινευή.' }
+        ];
+        BUILTIN_QUESTIONS.push(...IMAGE_QUESTIONS_2026);
+
         // =====================================================================
         // 2. ΜΗΧΑΝΗ ΗΧΗΤΙΚΩΝ ΕΦΕ (WEB AUDIO API - ΧΩΡΙΣ ΕΞΩΤΕΡΙΚΑ ΑΡΧΕΙΑ)
         // =====================================================================
@@ -2597,9 +2657,36 @@
             // =================================================================
             // 6. ΕΝΑΡΞΗ & ΡΟΗ ΠΑΙΧΝΙΔΙΟΥ
             // =================================================================
+            // Όταν επιλέγονται όλα τα θέματα, επιλέγουμε ισορροπημένα διαφορετικούς τύπους ερωτήσεων.
+            // Οι παλιές ερωτήσεις χωρίς questionType θεωρούνται πολλαπλής επιλογής.
+            buildBalancedQuestionPool(pool, count) {
+                const types = ['multiple_choice', 'riddle', 'scenario', 'image_choice', 'true_false', 'fill_blank'];
+                const buckets = new Map(types.map(type => [type, this.shuffleArray(pool.filter(q => (q.questionType || 'multiple_choice') === type))]));
+                const chosen = [];
+                const chosenIds = new Set();
+                while (chosen.length < count) {
+                    let added = false;
+                    for (const type of this.shuffleArray(types)) {
+                        const bucket = buckets.get(type);
+                        if (bucket && bucket.length && chosen.length < count) {
+                            const item = bucket.pop();
+                            chosen.push(item);
+                            chosenIds.add(String(item.id));
+                            added = true;
+                        }
+                    }
+                    if (!added) break;
+                }
+                const remainder = this.shuffleArray(pool.filter(q => !chosenIds.has(String(q.id))));
+                return [...this.shuffleArray(chosen), ...remainder];
+            }
+
             startLocalOrSoloGame() {
                 this.sound.playClick();
-                const pool = this.shuffleArray(this.getFilteredQuestionsPool());
+                const sourcePool = this.getFilteredQuestionsPool();
+                const allTopicsSelected = this.selectedCategories.size === this.categories.length;
+                const requested = Math.min(this.questionCount, sourcePool.length);
+                const pool = allTopicsSelected ? this.buildBalancedQuestionPool(sourcePool, requested) : this.shuffleArray(sourcePool);
                 if (pool.length === 0) {
                     this.showToast('Δεν βρέθηκαν ερωτήσεις με αυτόν τον συνδυασμό φίλτρων.', 'error');
                     return;
@@ -2681,8 +2768,22 @@
                 const typeLabel = q.questionType === 'riddle' ? '🕵️ ΓΡΙΦΟΣ ΠΡΟΣΩΠΟΥ · '
                     : q.questionType === 'scenario' ? '💡 ΠΡΑΚΤΙΚΗ ΕΦΑΡΜΟΓΗ · '
                     : q.questionType === 'true_false' ? '⚖️ ΣΩΣΤΟ / ΛΑΘΟΣ · '
-                    : q.questionType === 'fill_blank' ? '✍️ ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ · ' : '';
+                    : q.questionType === 'fill_blank' ? '✍️ ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ · '
+                    : q.questionType === 'image_choice' ? '🖼️ ΕΡΩΤΗΣΗ ΜΕ ΕΙΚΟΝΑ · ' : '';
                 document.getElementById('game-question-text').textContent = typeLabel + q.question;
+                const imageWrap = document.getElementById('game-question-image-wrapper');
+                const questionImage = document.getElementById('game-question-image');
+                if (imageWrap && questionImage) {
+                    const imagePath = typeof q.image === 'string' && /^\/images\/[a-z0-9._-]+\.svg$/i.test(q.image) ? q.image : '';
+                    if (imagePath) {
+                        questionImage.src = imagePath;
+                        questionImage.alt = String(q.imageAlt || 'Ενδεικτική βιβλική εικονογράφηση').slice(0, 180);
+                        imageWrap.classList.remove('hidden');
+                    } else {
+                        questionImage.removeAttribute('src');
+                        imageWrap.classList.add('hidden');
+                    }
+                }
 
                 // Απόκρυψη υπόδειξης & feedback
                 document.getElementById('game-hint-banner').classList.add('hidden');
@@ -3590,7 +3691,7 @@ if (performanceQuote) {
 
                 this.selectedDifficulty = diff;
                 const filtered = this.getAllQuestions().filter(q => (diff === 'all' || q.difficulty === diff) && (category === 'all' || q.category === category));
-                const pool = this.shuffleArray(filtered);
+                const pool = category === 'all' ? this.buildBalancedQuestionPool(filtered, Math.min(qCount, filtered.length)) : this.shuffleArray(filtered);
                 const selectedQ = pool.slice(0, Math.min(qCount, pool.length));
                 if (!selectedQ.length) { this.showToast('Δεν υπάρχουν ερωτήσεις με αυτά τα φίλτρα.', 'warning'); return; }
                 if (selectedQ.length < qCount) this.showToast(`Υπάρχουν μόνο ${selectedQ.length} διαθέσιμες ερωτήσεις με αυτά τα φίλτρα.`, 'info');
@@ -3848,10 +3949,78 @@ if (performanceQuote) {
                 } catch (error) { this.showToast(error.message || 'Δεν στάλθηκε η πρόταση.', 'warning'); }
             }
 
+            openBugReport() {
+                this.sound.playClick();
+                document.getElementById('bug-report-modal')?.classList.remove('hidden');
+            }
+
+            closeBugReport() {
+                document.getElementById('bug-report-modal')?.classList.add('hidden');
+            }
+
+            async submitBugReport() {
+                const type = document.getElementById('bug-report-type')?.value || 'bug';
+                const title = document.getElementById('bug-report-title')?.value.trim() || '';
+                const details = document.getElementById('bug-report-details')?.value.trim() || '';
+                const contact = document.getElementById('bug-report-contact')?.value.trim() || '';
+                if (!title || details.length < 10) {
+                    this.showToast('Γράψε έναν σύντομο τίτλο και περιγραφή τουλάχιστον 10 χαρακτήρων.', 'warning');
+                    return;
+                }
+                try {
+                    if (!window.__JW_CLOUD_BRIDGE__?.enabled) throw new Error('Δεν υπάρχει σύνδεση με το σύστημα αναφορών.');
+                    const current = this.activeQuestions?.[this.currentQuestionIdx];
+                    await window.__JW_CLOUD_BRIDGE__.submitBugReport({
+                        type, title, details, contact,
+                        context: {
+                            mode: String(this.mode || 'home'),
+                            view: String(this.currentView || 'home'),
+                            questionId: current ? String(current.id ?? '').slice(0, 100) : '',
+                            questionText: current ? String(current.question || '').slice(0, 300) : '',
+                            roomCode: this.online?.roomCode ? String(this.online.roomCode).slice(0, 4) : ''
+                        },
+                        userAgent: navigator.userAgent || ''
+                    });
+                    ['bug-report-title','bug-report-details','bug-report-contact'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+                    this.closeBugReport();
+                    this.showToast('Η αναφορά σου στάλθηκε στον διαχειριστή. Ευχαριστούμε!', 'success');
+                } catch (error) {
+                    this.showToast(error.message || 'Δεν στάλθηκε η αναφορά. Δοκίμασε ξανά.', 'warning');
+                }
+            }
+
+            async loadBugReports() {
+                const target = document.getElementById('qm-bug-reports');
+                if (target) target.textContent = 'Φόρτωση αναφορών...';
+                try {
+                    const items = await window.__JW_CLOUD_BRIDGE__.listBugReports();
+                    if (!target) return;
+                    if (!items.length) { target.textContent = 'Δεν υπάρχουν ακόμη αναφορές.'; return; }
+                    const esc = value => String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
+                    target.innerHTML = items.map(item => {
+                        const context = item.context || {};
+                        const date = item.createdAt ? new Date(item.createdAt).toLocaleString('el-GR') : 'Άγνωστη ημερομηνία';
+                        const status = ['open','reading','resolved'].includes(item.status) ? item.status : 'open';
+                        const label = status === 'resolved' ? 'Επιλύθηκε' : status === 'reading' ? 'Σε εξέταση' : 'Νέα';
+                        return `<article class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex flex-wrap items-start justify-between gap-2"><div class="font-extrabold text-jw-navy">${esc(item.title)}</div><span class="text-[10px] font-bold rounded-full px-2 py-1 bg-rose-50 text-rose-800">${label}</span></div><div class="text-[11px] text-slate-500">${esc(item.type)} · ${esc(date)} · ${esc(context.mode || '')} / ${esc(context.view || '')}</div><p class="text-xs text-slate-700 whitespace-pre-wrap">${esc(item.details)}</p>${item.contact ? `<p class="text-xs text-jw-blue">Επικοινωνία: ${esc(item.contact)}</p>` : ''}${context.questionText ? `<p class="text-xs text-slate-500">Σχετική ερώτηση: ${esc(context.questionText)}</p>` : ''}<div class="flex flex-wrap gap-2"><button type="button" onclick="app.setBugReportStatus('${esc(item.id)}','reading')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-bold">Σε εξέταση</button><button type="button" onclick="app.setBugReportStatus('${esc(item.id)}','resolved')" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-bold">Επιλύθηκε</button><button type="button" onclick="app.setBugReportStatus('${esc(item.id)}','open')" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">Νέα</button></div></article>`;
+                    }).join('');
+                } catch (error) {
+                    if (target) target.textContent = error.message || 'Δεν ήταν δυνατή η φόρτωση. Ελέγξτε τη ρύθμιση QUIZ_ADMIN_UID στο Vercel.';
+                }
+            }
+
+            async setBugReportStatus(id, status) {
+                try {
+                    await window.__JW_CLOUD_BRIDGE__.updateBugReport(id, status);
+                    await this.loadBugReports();
+                    this.showToast('Η κατάσταση της αναφοράς ενημερώθηκε.', 'success');
+                } catch (error) { this.showToast(error.message || 'Δεν ενημερώθηκε η αναφορά.', 'warning'); }
+            }
+
             copyAdminUid() {
                 const uid = window.__JW_CLOUD_BRIDGE__?.user?.uid;
                 if (!uid) { this.showToast('Δεν έχει συνδεθεί ο λογαριασμός Firebase.', 'warning'); return; }
-                this.copyTextFallback(uid, 'Αντιγράφηκε το ID. Βάλ’ το στο Netlify ως QUIZ_ADMIN_UID.');
+                this.copyTextFallback(uid, 'Αντιγράφηκε το ID. Βάλ’ το στο Vercel ως QUIZ_ADMIN_UID.');
             }
 
             async loadQuestionSuggestions() {
@@ -3863,7 +4032,7 @@ if (performanceQuote) {
                     if (!items.length) { target.textContent = 'Δεν υπάρχουν ακόμη προτάσεις.'; return; }
                     const esc = value => String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
                     target.innerHTML = items.map(item => `<div class="rounded-xl border border-slate-200 p-3"><div class="font-bold text-jw-navy">${esc(item.question || '')}</div><div class="text-slate-500 mt-1">${esc(item.category || '')} · ${esc(item.reference || '')} · ${esc(item.difficulty || '')}</div><div class="mt-1">${(item.options || []).map((o,i)=>`${'ΑΒΓΔ'[i]}. ${esc(o)}`).join(' · ')}</div><div class="mt-1 text-emerald-700">Σωστή: ${'ΑΒΓΔ'[Number(item.correct)||0]}</div></div>`).join('');
-                } catch (error) { if (target) target.textContent = error.message || 'Δεν ήταν δυνατή η φόρτωση. Ο διαχειριστής πρέπει να ρυθμίσει QUIZ_ADMIN_UID στο Netlify.'; }
+                } catch (error) { if (target) target.textContent = error.message || 'Δεν ήταν δυνατή η φόρτωση. Ο διαχειριστής πρέπει να ρυθμίσει QUIZ_ADMIN_UID στο Vercel.'; }
             }
 
             addCustomQuestion() {
