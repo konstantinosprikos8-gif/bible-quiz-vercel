@@ -2670,6 +2670,15 @@
                 return Array.from(this.online.playersMap.values());
             }
 
+            getOnlineActivePlayersArray() {
+                const now = Date.now();
+                const activeWindowMs = 60000; // Firebase presence heartbeat runs every 8 seconds.
+                return this.getOnlinePlayersArray().filter(p => {
+                    const lastSeen = Number(p.lastSeen);
+                    return Number.isFinite(lastSeen) && lastSeen > 0 && now - lastSeen <= activeWindowMs;
+                });
+            }
+
             getCurrentActivePlayer() {
                 if (this.mode === 'solo') return this.soloPlayer;
                 if (this.mode === 'local') return this.localPlayers[this.currentTurnPlayerIdx];
@@ -2917,10 +2926,9 @@
 
             maybeAdvanceOnlineQuestion() {
                 if (this.mode !== 'online' || !this.online.isHost || this.online.status !== 'playing' || this.online.advancing || this.online.advanceRequestInFlight) return;
-                const players = this.getOnlinePlayersArray();
+                const players = this.getOnlineActivePlayersArray();
                 if (!players.length) return;
-                // Every player still listed in the room must answer (or let their timer expire).
-                // Do not silently skip a player because a mobile browser throttled its heartbeat.
+                // Wait for every recently connected player; stale roster entries are ignored.
                 if (players.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) return;
                 this.online.advancing = true;
                 // The server validates every active player's answer before accepting the next step.
@@ -2930,9 +2938,9 @@
             async nextQuestion() {
                 if (this.mode === 'online') {
                     if (!this.online.isHost || this.online.advanceRequestInFlight) return;
-                    // Keep the full room roster in the barrier. A slow/backgrounded phone
-                    // must not be treated as permission to advance without that player.
-                    const players = this.getOnlinePlayersArray();
+                    // Match the server's 60-second presence window to avoid stale roster entries
+                    // blocking the next question indefinitely.
+                    const players = this.getOnlineActivePlayersArray();
                     if (!players.length || players.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) {
                         this.online.advancing = false;
                         return;
@@ -2941,7 +2949,7 @@
                     this.online.advanceRequestInFlight = true;
                     this.online.advancing = true;
                     const nextIdx = this.currentQuestionIdx + 1;
-                    const playersList = this.getOnlinePlayersArray();
+                    const playersList = this.getOnlineActivePlayersArray();
                     let movedToNextQuestion = false;
                     try {
                         if (nextIdx >= this.activeQuestions.length) {

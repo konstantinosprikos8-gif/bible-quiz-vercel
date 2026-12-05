@@ -3,6 +3,9 @@ import { db, requireUser, readBody, json, FieldValue, cleanName } from './_fireb
 const CODE = /^\d{4}$/;
 const MAX_PLAYERS = 12;
 const MAX_QUESTIONS = 2000;
+// Heartbeats are sent every 8 seconds; after 60 seconds without one,
+// a roster entry is treated as disconnected for the answer barrier.
+const PLAYER_ACTIVE_WINDOW_MS = 60_000;
 const allowedEvents = new Set(['JOIN_REQUEST', 'PLAYER_ANSWERED', 'NEXT_QUESTION', 'START_GAME', 'FINISH_GAME']);
 
 export async function handler(event) {
@@ -177,9 +180,13 @@ export async function handler(event) {
             throw e;
           }
 
-          // All players in the room roster participate in the answer barrier.
-          // A delayed mobile heartbeat must never cause another player to be skipped.
-          const roomPlayers = Object.values(freshRoom.players || {});
+          // Only players with a recent heartbeat participate in the answer barrier.
+          // Stale roster entries from closed tabs/devices must not block the room forever.
+          const now = Date.now();
+          const roomPlayers = Object.values(freshRoom.players || {}).filter(p => {
+            const lastSeen = Number(p.lastSeen);
+            return Number.isFinite(lastSeen) && lastSeen > 0 && now - lastSeen <= PLAYER_ACTIVE_WINDOW_MS;
+          });
           const currentIdx = Math.max(0, Number(freshRoom.currentQuestionIdx) || 0);
           if (!roomPlayers.length || roomPlayers.some(p => Number(p.answeredQIdx ?? -1) < currentIdx)) {
             const e = new Error('Περίμενε να απαντήσουν όλοι οι παίκτες πριν προχωρήσει το παιχνίδι.');
