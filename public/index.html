@@ -2919,9 +2919,9 @@
                 if (this.mode !== 'online' || !this.online.isHost || this.online.status !== 'playing' || this.online.advancing || this.online.advanceRequestInFlight) return;
                 const players = this.getOnlinePlayersArray();
                 if (!players.length) return;
-                const now = Date.now();
-                const activePlayers = players.filter(p => !p.lastSeen || now - Number(p.lastSeen) < 60000);
-                if (!activePlayers.length || activePlayers.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) return;
+                // Every player still listed in the room must answer (or let their timer expire).
+                // Do not silently skip a player because a mobile browser throttled its heartbeat.
+                if (players.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) return;
                 this.online.advancing = true;
                 // The server validates every active player's answer before accepting the next step.
                 this.nextQuestion();
@@ -2930,7 +2930,9 @@
             async nextQuestion() {
                 if (this.mode === 'online') {
                     if (!this.online.isHost || this.online.advanceRequestInFlight) return;
-                    const players = this.getOnlinePlayersArray().filter(p => !p.lastSeen || Date.now() - Number(p.lastSeen) < 60000);
+                    // Keep the full room roster in the barrier. A slow/backgrounded phone
+                    // must not be treated as permission to advance without that player.
+                    const players = this.getOnlinePlayersArray();
                     if (!players.length || players.some(p => Number(p.answeredQIdx ?? -1) < this.currentQuestionIdx)) {
                         this.online.advancing = false;
                         return;
@@ -2946,9 +2948,9 @@
                             // Ask the server first. Do not show results unless it confirms everyone is done.
                             const accepted = await this.broadcastRoomEvent({ type: 'FINISH_GAME', players: playersList });
                             if (!accepted) return;
+                            // FINISH_GAME atomically marks the room finished on the server.
                             this.currentQuestionIdx = nextIdx;
                             this.online.status = 'finished';
-                            await this.publishRetainedRoomState();
                             this.finishGame();
                             return;
                         }
@@ -2961,9 +2963,10 @@
                         });
                         if (!accepted) return;
 
+                        // NEXT_QUESTION atomically advances the authoritative room index on the server.
+                        // Do not write a second, separate room-state update here.
                         this.currentQuestionIdx = nextIdx;
                         movedToNextQuestion = true;
-                        await this.publishRetainedRoomState();
                         this.renderCurrentQuestion();
                     } catch (error) {
                         this.showToast(error.message || 'Δεν συγχρονίστηκε η επόμενη ερώτηση. Δοκιμάστε ξανά.', 'warning');
