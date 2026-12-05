@@ -50,7 +50,7 @@ export async function handler(event) {
       const old = room.players?.[user.uid];
       if (!old) return json(403, { error: 'Join the room first' });
       const p = body.player || {};
-      const player = { ...old, name: cleanName(p.name || old.name), avatar: String(p.avatar || old.avatar).slice(0, 8), score: Math.max(0, Math.min(1000000, Number(p.score) || 0)), streak: Math.max(0, Math.min(100, Number(p.streak) || 0)), correct: Math.max(0, Math.min(1000, Number(p.correct) || 0)), answeredQIdx: Math.max(-1, Math.min(1000, Number.isFinite(Number(p.answeredQIdx)) ? Number(p.answeredQIdx) : -1)), lastSeen: Date.now() };
+      const player = { ...old, name: cleanName(p.name || old.name), avatar: String(p.avatar || old.avatar).slice(0, 8), score: Math.max(0, Math.min(1000000, Number(p.score) || 0)), streak: Math.max(0, Math.min(100, Number(p.streak) || 0)), correct: Math.max(0, Math.min(2000, Number(p.correct) || 0)), answeredQIdx: Math.max(-1, Math.min(2000, Number.isFinite(Number(p.answeredQIdx)) ? Number(p.answeredQIdx) : -1)), lastSeen: Date.now() };
       await ref.update({ [`players.${user.uid}`]: player, updatedAt: FieldValue.serverTimestamp() });
       return json(200, { ok: true });
     }
@@ -59,12 +59,23 @@ export async function handler(event) {
       if (!isHost) return json(403, { error: 'Only the room host can change game state' });
       const p = body.payload || {};
       const status = ['lobby', 'playing', 'finished'].includes(p.status) ? p.status : room.status;
-      const questionIds = Array.isArray(p.questionIds) ? p.questionIds.slice(0, 1000).map(String) : room.questionIds || [];
-      const idx = Number.isInteger(p.currentQuestionIdx) ? Math.max(0, Math.min(100, p.currentQuestionIdx)) : room.currentQuestionIdx || 0;
+      const questionIds = Array.isArray(p.questionIds) ? p.questionIds.slice(0, 2000).map(String) : room.questionIds || [];
+      const idx = Number.isInteger(p.currentQuestionIdx) ? Math.max(0, Math.min(2000, p.currentQuestionIdx)) : room.currentQuestionIdx || 0;
       const timeLimit = Number.isInteger(p.timeLimit) ? Math.max(5, Math.min(120, p.timeLimit)) : room.timeLimit || 25;
       const difficulty = ['all', 'easy', 'medium', 'hard'].includes(p.difficulty) ? p.difficulty : room.difficulty || 'all';
       const category = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή'].includes(p.category) ? p.category : room.category || 'all';
-      await ref.update({ status, questionIds, currentQuestionIdx: idx, timeLimit, difficulty, category, updatedAt: FieldValue.serverTimestamp() });
+      const roomUpdate = { status, questionIds, currentQuestionIdx: idx, timeLimit, difficulty, category, updatedAt: FieldValue.serverTimestamp() };
+      // Starting a fresh round resets every persisted player's score and answer marker,
+      // including players whose roster update has not yet reached the host browser.
+      if (status === 'playing' && room.status !== 'playing') {
+        for (const uid of Object.keys(room.players || {})) {
+          roomUpdate[`players.${uid}.score`] = 0;
+          roomUpdate[`players.${uid}.streak`] = 0;
+          roomUpdate[`players.${uid}.correct`] = 0;
+          roomUpdate[`players.${uid}.answeredQIdx`] = -1;
+        }
+      }
+      await ref.update(roomUpdate);
       return json(200, { ok: true });
     }
 
@@ -73,11 +84,20 @@ export async function handler(event) {
       if (!allowedEvents.has(payload.type)) return json(400, { error: 'Unsupported room event' });
       if (['START_GAME', 'NEXT_QUESTION', 'FINISH_GAME'].includes(payload.type) && !isHost) return json(403, { error: 'Only host can send this event' });
       if (!room.players?.[user.uid]) return json(403, { error: 'Join the room first' });
-      if (payload.type === 'NEXT_QUESTION') {
-        const fromIdx = Math.max(0, Number(payload.qIdx) - 1);
+      if (payload.type === 'NEXT_QUESTION' || payload.type === 'FINISH_GAME') {
+        if (room.status !== 'playing') {
+          return json(409, { error: 'Το δωμάτιο δεν βρίσκεται σε ενεργό παιχνίδι.' });
+        }
         const activePlayers = Object.values(room.players || {}).filter(p => !p.lastSeen || Date.now() - Number(p.lastSeen) < 60000);
-        if (!activePlayers.length || activePlayers.some(p => Number(p.answeredQIdx ?? -1) < fromIdx)) {
-          return json(409, { error: 'Περίμενε να απαντήσουν όλοι οι ενεργοί παίκτες πριν από την επόμενη ερώτηση.' });
+        const currentIdx = Math.max(0, Number(room.currentQuestionIdx) || 0);
+        if (payload.type === 'NEXT_QUESTION') {
+          const requestedIdx = Number(payload.qIdx);
+          if (!Number.isInteger(requestedIdx) || requestedIdx !== currentIdx + 1) {
+            return json(409, { error: 'Ο συγχρονισμός της ερώτησης άλλαξε. Λάβετε την τρέχουσα κατάσταση του δωματίου.' });
+          }
+        }
+        if (!activePlayers.length || activePlayers.some(p => Number(p.answeredQIdx ?? -1) < currentIdx)) {
+          return json(409, { error: 'Περίμενε να απαντήσουν όλοι οι ενεργοί παίκτες πριν προχωρήσει το παιχνίδι.' });
         }
       }
       const eventId = String(payload.msgId || `${user.uid}_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
