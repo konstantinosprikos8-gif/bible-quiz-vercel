@@ -3077,6 +3077,11 @@
                                 <div>
                                     <div class="font-extrabold text-jw-navy text-sm sm:text-base">${p.name}</div>
                                     <div class="text-xs text-jw-muted">${p.correct} σωστές απαντήσεις</div>
+<div class="text-xs font-semibold text-amber-700 mt-1">
+    ${typeof getBibleQuizPerformanceQuote === 'function'
+        ? getBibleQuizPerformanceQuote(p.correct, this.activeQuestions.length).quote
+        : ''}
+</div>
                                 </div>
                             </div>
                             <div class="text-lg sm:text-xl font-black text-jw-navy">${p.score} π.</div>
@@ -3087,7 +3092,11 @@
                 // Συνοπτικά στατιστικά
                 const statsGrid = document.getElementById('results-stats-grid');
                 const me = this.getCurrentActivePlayer() || ranking[0];
+		
                 const totalQ = this.activeQuestions.length;
+const performanceQuote = me && typeof getBibleQuizPerformanceQuote === 'function'
+    ? getBibleQuizPerformanceQuote(me.correct, totalQ)
+    : null;
                 statsGrid.innerHTML = `
                     <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                         <div class="text-[11px] font-bold text-jw-muted">ΕΡΩΤΗΣΕΙΣ</div>
@@ -3106,7 +3115,15 @@
                         <div class="text-sm font-black text-jw-navy">${(this.difficultyMeta[this.selectedDifficulty]?.short) || 'Όλα'}</div>
                     </div>
                 `;
-
+if (performanceQuote) {
+    statsGrid.insertAdjacentHTML('beforeend', `
+        <div class="col-span-full p-4 mt-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
+            <div class="text-2xl mb-2">📖</div>
+            <div class="font-extrabold text-jw-navy">${performanceQuote.quote}</div>
+            <div class="text-xs font-bold text-jw-muted mt-2">Επίδοση: ${performanceQuote.accuracy}%</div>
+        </div>
+    `);
+}
                 this.showView('results');
             }
 
@@ -3949,5 +3966,6 @@
         // Ασφαλής εκκίνηση της εφαρμογής
         window.app = new BibleQuizApp();
     </script>
+<script src="./performance-quotes.js"></script>
 </body>
 </html>
