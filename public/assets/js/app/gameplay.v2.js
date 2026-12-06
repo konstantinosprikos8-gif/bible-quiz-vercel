@@ -50,6 +50,8 @@
                 this.finishGame();
                 return;
             }
+            // Display text is localized per device; the original question ID and correct index stay unchanged.
+            const displayQ = this.getLocalizedQuestion ? this.getLocalizedQuestion(q) : q;
         
             const restoreAnswered = !!options.restore && this.hasAnsweredCurrent;
             const restoredAnswerIdx = this.lastAnswerIdx;
@@ -61,14 +63,14 @@
             // Πρόοδος & Μπάρα
             const total = this.activeQuestions.length;
             const currentNum = this.currentQuestionIdx + 1;
-            document.getElementById('game-progress-text').textContent = `Ερώτηση ${currentNum} από ${total}`;
+            document.getElementById('game-progress-text').textContent = this.language === 'en' ? `Question ${currentNum} of ${total}` : `Ερώτηση ${currentNum} από ${total}`;
             document.getElementById('game-progress-bar').style.width = `${(currentNum / total) * 100}%`;
         
             // Streak Badge
             const activePlayer = this.getCurrentActivePlayer();
             const streakBadge = document.getElementById('game-streak-badge');
             if (activePlayer && activePlayer.streak >= 2) {
-                streakBadge.textContent = `🔥 Σερί x${activePlayer.streak}`;
+                streakBadge.textContent = this.language === 'en' ? `🔥 Streak x${activePlayer.streak}` : `🔥 Σερί x${activePlayer.streak}`;
                 streakBadge.classList.remove('hidden');
             } else {
                 streakBadge.classList.add('hidden');
@@ -89,26 +91,30 @@
             this.renderScoreboardStrip();
         
             // Ερώτηση, Κατηγορία & Βαθμός Δυσκολίας
-            document.getElementById('game-q-category').textContent = `📖 ${q.category}`;
+            document.getElementById('game-q-category').textContent = `📖 ${displayQ.category || q.category}`;
             const qDiffEl = document.getElementById('game-q-difficulty');
             const dMeta = this.difficultyMeta[q.difficulty] || this.difficultyMeta.medium;
             if (qDiffEl) {
-                qDiffEl.textContent = dMeta.label;
+                qDiffEl.textContent = this.translateUi ? this.translateUi(dMeta.label) : dMeta.label;
                 qDiffEl.className = `px-3 py-1.5 rounded-full text-xs font-extrabold ${dMeta.badgeCls}`;
             }
-            const typeLabel = q.questionType === 'riddle' ? '🕵️ ΓΡΙΦΟΣ ΠΡΟΣΩΠΟΥ · '
-                : q.questionType === 'scenario' ? '💡 ΠΡΑΚΤΙΚΗ ΕΦΑΡΜΟΓΗ · '
-                : q.questionType === 'true_false' ? '⚖️ ΣΩΣΤΟ / ΛΑΘΟΣ · '
-                : q.questionType === 'fill_blank' ? '✍️ ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ · '
-                : q.questionType === 'image_choice' ? '🖼️ ΕΡΩΤΗΣΗ ΜΕ ΕΙΚΟΝΑ · ' : '';
-            document.getElementById('game-question-text').textContent = typeLabel + q.question;
+            const typeLabel = this.getQuestionTypeLabel ? this.getQuestionTypeLabel(q.questionType) : '';
+            document.getElementById('game-question-text').textContent = typeLabel + (displayQ.question || q.question);
+            const languageNote = document.getElementById('game-question-language-note');
+            if (languageNote) {
+                const needsTranslation = this.language === 'en' && displayQ.translationAvailable === false;
+                languageNote.classList.toggle('hidden', !needsTranslation);
+                languageNote.textContent = needsTranslation
+                    ? 'The English translation for this question is not available yet. The original Greek question and answer choices are shown. In online rooms, every player still receives the same question.'
+                    : '';
+            }
             const imageWrap = document.getElementById('game-question-image-wrapper');
             const questionImage = document.getElementById('game-question-image');
             if (imageWrap && questionImage) {
                 const imagePath = typeof q.image === 'string' && /^\/images\/[a-z0-9._-]+\.svg$/i.test(q.image) ? q.image : '';
                 if (imagePath) {
                     questionImage.src = imagePath;
-                    questionImage.alt = String(q.imageAlt || 'Ενδεικτική βιβλική εικονογράφηση').slice(0, 180);
+                    questionImage.alt = String(displayQ.imageAlt || (this.language === 'en' ? 'Illustrative Bible artwork' : (q.imageAlt || 'Ενδεικτική βιβλική εικονογράφηση'))).slice(0, 180);
                     imageWrap.classList.remove('hidden');
                 } else {
                     questionImage.removeAttribute('src');
@@ -127,9 +133,9 @@
             document.getElementById('lifeline-swap').disabled = this.lifelines.swap || this.unusedQuestionPool.length === 0;
         
             // Επιλογές Απάντησης
-            const letters = ['Α', 'Β', 'Γ', 'Δ'];
+            const letters = this.language === 'en' ? ['A', 'B', 'C', 'D'] : ['Α', 'Β', 'Γ', 'Δ'];
             const optionsGrid = document.getElementById('game-options-grid');
-            optionsGrid.innerHTML = q.options.map((optText, idx) => `
+            optionsGrid.innerHTML = (displayQ.options || q.options).map((optText, idx) => `
                 <button type="button" id="opt-btn-${idx}" onclick="app.submitAnswer(${idx})"
                     class="group w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-jw-blue bg-white hover:bg-jw-light/50 text-left transition-all active:scale-[0.98] flex items-center gap-3.5 shadow-2xs">
                     <span class="w-9 h-9 rounded-xl bg-jw-light group-hover:bg-jw-blue group-hover:text-white text-jw-navy font-black text-sm flex items-center justify-center shrink-0 transition-colors">
@@ -152,6 +158,7 @@
         restoreAnsweredQuestionUI(selectedIdx) {
             const q = this.activeQuestions[this.currentQuestionIdx];
             if (!q) return;
+            const displayQ = this.getLocalizedQuestion ? this.getLocalizedQuestion(q) : q;
             this.stopTimer();
             this.hasAnsweredCurrent = true;
             const correctIdx = Number(q.correct);
@@ -168,19 +175,19 @@
             fbBox.classList.remove('hidden', 'border-emerald-300', 'bg-emerald-50/70', 'border-rose-300', 'bg-rose-50/70');
             fbBox.classList.add(isCorrect ? 'border-emerald-300' : 'border-rose-300', isCorrect ? 'bg-emerald-50/70' : 'bg-rose-50/70');
             document.getElementById('game-feedback-icon').textContent = isCorrect ? '🎉' : '📖';
-            document.getElementById('game-feedback-title').textContent = isCorrect ? 'Η σωστή απάντηση καταγράφηκε.' : 'Δείτε τη σωστή απάντηση:';
-            document.getElementById('game-feedback-ref').textContent = `📖 ${q.reference || 'Βιβλική αναφορά'}`;
-            document.getElementById('game-feedback-explanation').textContent = q.explanation || `Η σωστή απάντηση είναι: ${q.options[correctIdx]}.`;
+            document.getElementById('game-feedback-title').textContent = isCorrect ? (this.language === 'en' ? 'Your correct answer was recorded.' : 'Η σωστή απάντηση καταγράφηκε.') : (this.language === 'en' ? 'See the correct answer:' : 'Δείτε τη σωστή απάντηση:');
+            document.getElementById('game-feedback-ref').textContent = `📖 ${displayQ.reference || (this.language === 'en' ? 'Bible reference' : 'Βιβλική αναφορά')}`;
+            document.getElementById('game-feedback-explanation').textContent = displayQ.explanation || (this.language === 'en' ? `The correct answer is: ${(displayQ.options || q.options)[correctIdx]}.` : `Η σωστή απάντηση είναι: ${q.options[correctIdx]}.`);
             const nextBtn = document.getElementById('btn-next-question');
             const waitStatus = document.getElementById('game-online-wait-status');
             if (this.mode === 'online') {
                 nextBtn.classList.add('hidden');
                 waitStatus.classList.remove('hidden');
-                waitStatus.textContent = 'Η απάντησή σου έχει διατηρηθεί. Περιμένουμε τους υπόλοιπους παίκτες…';
+                waitStatus.textContent = this.language === 'en' ? 'Your answer has been saved. Waiting for the other players…' : 'Η απάντησή σου έχει διατηρηθεί. Περιμένουμε τους υπόλοιπους παίκτες…';
             } else {
                 waitStatus.classList.add('hidden');
                 nextBtn.classList.remove('hidden');
-                nextBtn.textContent = this.currentQuestionIdx + 1 >= this.activeQuestions.length ? '🏆 Δείτε τα Αποτελέσματα →' : 'Επόμενη Ερώτηση →';
+                nextBtn.textContent = this.currentQuestionIdx + 1 >= this.activeQuestions.length ? (this.language === 'en' ? '🏆 View Results →' : '🏆 Δείτε τα Αποτελέσματα →') : (this.language === 'en' ? 'Next Question →' : 'Επόμενη Ερώτηση →');
             }
         },
 
@@ -250,13 +257,13 @@
             timerBar.classList.add('bg-emerald-500');
         
             this.timeLeft = Number.isFinite(resumeSeconds) ? Math.max(1, Math.min(this.timeLimit, Math.round(resumeSeconds))) : this.timeLimit;
-            timerText.textContent = `${this.timeLeft}δ`;
+            timerText.textContent = `${this.timeLeft}${this.language === 'en' ? 's' : 'δ'}`;
             timerBar.style.width = '100%';
         
             this.timerInterval = setInterval(() => {
                 this.timeLeft -= 1;
                 const pct = Math.max(0, (this.timeLeft / this.timeLimit) * 100);
-                timerText.textContent = `${Math.max(0, this.timeLeft)}δ`;
+                timerText.textContent = `${Math.max(0, this.timeLeft)}${this.language === 'en' ? 's' : 'δ'}`;
                 timerBar.style.width = `${pct}%`;
                 this.persistAppState();
         
@@ -313,10 +320,11 @@
             document.getElementById('lifeline-hint').disabled = true;
         
             const q = this.activeQuestions[this.currentQuestionIdx];
-            const bookName = (q.reference || '').replace(/\s+\d+.*$/, '').trim() || 'Αγία Γραφή';
+            const displayQ = this.getLocalizedQuestion ? this.getLocalizedQuestion(q) : q;
+            const bookName = (displayQ.reference || q.reference || '').replace(/\s+\d+.*$/, '').trim() || (this.language === 'en' ? 'the Bible' : 'Αγία Γραφή');
             const banner = document.getElementById('game-hint-banner');
             const text = document.getElementById('game-hint-text');
-            if (text) text.textContent = `Υπόδειξη Γραφής: Ανατρέξτε στο βιβλίο «${bookName}»`;
+            if (text) text.textContent = this.language === 'en' ? `Scripture hint: Look in the book of “${bookName}”` : `Υπόδειξη Γραφής: Ανατρέξτε στο βιβλίο «${bookName}»`;
             if (banner) banner.classList.remove('hidden');
         },
 
@@ -338,21 +346,23 @@
             this.stopTimer();
         
             const q = this.activeQuestions[this.currentQuestionIdx];
+            const displayQ = this.getLocalizedQuestion ? this.getLocalizedQuestion(q) : q;
+            const displayOptions = displayQ.options || q.options;
             const correctIdx = Number(q.correct);
             const isCorrect = selectedIdx === correctIdx;
             const player = this.getCurrentActivePlayer();
             if (['solo', 'online'].includes(this.mode)) {
                 this.studyAnswers.push({
                     questionId: String(q.id ?? this.currentQuestionIdx).slice(0, 80),
-                    question: String(q.question || '').slice(0, 500),
-                    options: Array.isArray(q.options) ? q.options.slice(0, 4).map(x => String(x || '').slice(0, 180)) : [],
+                    question: String(displayQ.question || q.question || '').slice(0, 500),
+                    options: Array.isArray(displayOptions) ? displayOptions.slice(0, 4).map(x => String(x || '').slice(0, 180)) : [],
                     selectedIdx: Number.isInteger(selectedIdx) ? selectedIdx : -1,
                     correctIdx,
-                    selectedAnswer: selectedIdx >= 0 ? String(q.options?.[selectedIdx] || '') : 'Δεν απαντήθηκε (έληξε ο χρόνος)',
-                    correctAnswer: String(q.options?.[correctIdx] || ''),
-                    reference: String(q.reference || '').slice(0, 100),
-                    explanation: String(q.explanation || '').slice(0, 500),
-                    category: String(q.category || '').slice(0, 100),
+                    selectedAnswer: selectedIdx >= 0 ? String(displayOptions?.[selectedIdx] || '') : (this.language === 'en' ? 'Not answered (time expired)' : 'Δεν απαντήθηκε (έληξε ο χρόνος)'),
+                    correctAnswer: String(displayOptions?.[correctIdx] || ''),
+                    reference: String(displayQ.reference || q.reference || '').slice(0, 100),
+                    explanation: String(displayQ.explanation || q.explanation || '').slice(0, 500),
+                    category: String(displayQ.category || q.category || '').slice(0, 100),
                     difficulty: ['easy', 'medium', 'hard'].includes(q.difficulty) ? q.difficulty : 'medium',
                     isCorrect
                 });
@@ -405,17 +415,17 @@
             if (isCorrect) {
                 fbBox.classList.add('border-emerald-300', 'bg-emerald-50/70');
                 fbIcon.textContent = '🎉';
-                fbTitle.textContent = `Σωστά! +${pointsEarned} πόντοι`;
+                fbTitle.textContent = this.language === 'en' ? `Correct! +${pointsEarned} points` : `Σωστά! +${pointsEarned} πόντοι`;
                 fbTitle.className = 'font-extrabold text-base sm:text-lg text-emerald-800';
             } else {
                 fbBox.classList.add('border-rose-300', 'bg-rose-50/70');
                 fbIcon.textContent = selectedIdx === -1 ? '⏰' : '📖';
-                fbTitle.textContent = selectedIdx === -1 ? 'Έληξε ο χρόνος!' : 'Όχι ακριβώς — Δείτε τη Γραφή:';
+                fbTitle.textContent = this.language === 'en' ? (selectedIdx === -1 ? 'Time is up!' : 'Not quite — see the Scriptures:') : (selectedIdx === -1 ? 'Έληξε ο χρόνος!' : 'Όχι ακριβώς — Δείτε τη Γραφή:');
                 fbTitle.className = 'font-extrabold text-base sm:text-lg text-rose-800';
             }
         
-            fbRef.textContent = `📖 ${q.reference}`;
-            fbExp.textContent = q.explanation || `Η σωστή απάντηση είναι: ${q.options[correctIdx]}.`;
+            fbRef.textContent = `📖 ${displayQ.reference || q.reference}`;
+            fbExp.textContent = displayQ.explanation || (this.language === 'en' ? `The correct answer is: ${displayOptions[correctIdx]}.` : `Η σωστή απάντηση είναι: ${q.options[correctIdx]}.`);
         
             const nextBtn = document.getElementById('btn-next-question');
             const waitStatus = document.getElementById('game-online-wait-status');
@@ -424,7 +434,7 @@
             if (this.mode === 'online') {
                 nextBtn.classList.add('hidden');
                 waitStatus.classList.remove('hidden');
-                waitStatus.textContent = '⏳ Η απάντησή σας καταχωρίστηκε. Περιμένουμε να ολοκληρώσουν και οι υπόλοιποι παίκτες...';
+                waitStatus.textContent = this.language === 'en' ? '⏳ Your answer has been recorded. Waiting for the other players to finish...' : '⏳ Η απάντησή σας καταχωρίστηκε. Περιμένουμε να ολοκληρώσουν και οι υπόλοιποι παίκτες...';
                 // The answer event is the authoritative acknowledgement. The server
                 // persists the answer marker and score atomically before advancing.
                 this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player: player }).then(accepted => {
@@ -434,8 +444,8 @@
                 waitStatus.classList.add('hidden');
                 nextBtn.classList.remove('hidden');
                 nextBtn.textContent = this.currentQuestionIdx + 1 >= this.activeQuestions.length
-                    ? '🏆 Δείτε τα Αποτελέσματα →'
-                    : 'Επόμενη Ερώτηση →';
+                    ? (this.language === 'en' ? '🏆 View Results →' : '🏆 Δείτε τα Αποτελέσματα →')
+                    : (this.language === 'en' ? 'Next Question →' : 'Επόμενη Ερώτηση →');
             }
         },
 
