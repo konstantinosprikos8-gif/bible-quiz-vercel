@@ -202,7 +202,7 @@
             </section>
 
             <!-- 3 Τρόποι Παιχνιδιού -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <!-- Τρόπος 1: Online Δωμάτιο (Πρώτο & Πιο Εμφανές) -->
                 <button type="button" onclick="app.selectMode('online')" class="game-mode-card group text-left bg-white hover:bg-emerald-50/40 rounded-3xl p-6 shadow-sm hover:shadow-md border-2 border-emerald-500/60 hover:border-emerald-600 transition-all active:scale-[0.99] flex flex-col justify-between gap-5 relative overflow-hidden">
                     <div class="absolute top-3.5 right-3.5 flex flex-col items-end gap-1.5">
@@ -261,6 +261,24 @@
                     </div>
                     <div class="w-full py-3 px-4 rounded-2xl bg-jw-blue group-hover:bg-jw-navy text-white font-bold text-sm text-center transition">
                         Παίξτε Μόνοι →
+                    </div>
+                </button>
+
+                <!-- Τρόπος 4: Ηχητικός Γύρος -->
+                <button type="button" onclick="app.startAudioQuiz()" class="game-mode-card group text-left bg-white hover:bg-violet-50/40 rounded-3xl p-6 shadow-sm hover:shadow-md border-2 border-violet-200 hover:border-violet-500 transition-all active:scale-[0.99] flex flex-col justify-between gap-5">
+                    <div class="space-y-3">
+                        <div class="mode-icon w-14 h-14 rounded-2xl bg-violet-50 text-violet-700 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                            🎧
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-extrabold text-jw-navy">Ηχητικός Γύρος</h3>
+                            <p class="text-xs sm:text-sm text-jw-muted mt-1.5 leading-relaxed">
+                                Άκουσε τα βιβλικά ηχητικά στοιχεία και βρες ποιος, ποια ή ποιοι περιγράφονται.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="w-full py-3 px-4 rounded-2xl bg-violet-600 group-hover:bg-violet-700 text-white font-bold text-sm text-center transition">
+                        Έναρξη Ηχητικού Γύρου →
                     </div>
                 </button>
             </div>
@@ -733,6 +751,85 @@
             </div>
         </section>
 
+    
+        <!-- =============================================================== -->
+        <!-- ΗΧΗΤΙΚΟΣ ΓΥΡΟΣ: ΠΟΙΟΣ ΕΙΜΑΙ / ΠΟΙΟΙ ΕΙΜΑΣΤΕ                     -->
+        <!-- =============================================================== -->
+        <section id="view-audio-quiz" class="hidden space-y-5 animate-enter" aria-labelledby="audio-quiz-view-title">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <span id="audio-quiz-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-extrabold mb-1">🎧 ΗΧΗΤΙΚΟΣ ΓΥΡΟΣ</span>
+                    <h2 id="audio-quiz-view-title" class="text-2xl font-extrabold text-jw-navy">Ηχητικός Γύρος</h2>
+                    <p class="text-xs text-jw-muted mt-1">14 ηχητικά βιβλικά στοιχεία</p>
+                </div>
+                <button type="button" onclick="app.closeAudioQuiz()" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-jw-navy font-bold text-sm transition active:scale-95">
+                    ← Πίσω στην αρχική
+                </button>
+            </div>
+
+            <div id="audio-quiz-round-panel" class="space-y-5">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                        <div id="audio-quiz-progress" class="text-xs font-bold text-jw-muted">Ερώτηση 1 από 14</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                        <div id="audio-quiz-score-label" class="text-xs font-bold text-jw-muted">Σκορ</div>
+                        <div id="audio-quiz-score" class="text-xl font-black text-jw-navy tabular-nums">0</div>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-white rounded-2xl border border-slate-200 p-4">
+                        <div id="audio-quiz-timer-label" class="text-xs font-bold text-jw-muted">Χρόνος απάντησης</div>
+                        <div id="audio-quiz-time" class="text-xl font-black text-jw-navy tabular-nums">—</div>
+                        <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                            <div id="audio-quiz-timer-bar" class="h-full w-full rounded-full bg-emerald-500 transition-all duration-200"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80 space-y-4">
+                    <div id="audio-quiz-kind" class="inline-flex px-3 py-1 rounded-full bg-violet-50 text-violet-800 text-xs font-extrabold">Ποιος είμαι;</div>
+                    <h3 id="audio-quiz-prompt" class="text-base sm:text-lg font-extrabold text-jw-navy">Άκουσε προσεκτικά το ηχητικό στοιχείο και διάλεξε τη σωστή απάντηση.</h3>
+                    <audio id="audio-quiz-audio" class="w-full" controls preload="metadata" playsinline>
+                        Το πρόγραμμα περιήγησής σου δεν υποστηρίζει αναπαραγωγή ήχου.
+                    </audio>
+                    <p id="audio-quiz-audio-note" class="text-xs text-slate-500">Οι ηχογραφήσεις είναι στα Ελληνικά.</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="audio-quiz-repeat" type="button" onclick="app.replayAudioQuizAudio()" class="px-4 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs sm:text-sm font-extrabold transition">
+                            ↻ Επανάληψη ηχητικού
+                        </button>
+                        <button id="audio-quiz-skip-audio" type="button" onclick="app.startAudioQuizTimerWithoutAudio()" class="hidden px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs sm:text-sm font-extrabold transition">
+                            Δεν ακούγεται; Ξεκίνα τον χρόνο
+                        </button>
+                    </div>
+                    <p id="audio-quiz-status" class="rounded-xl bg-blue-50 border border-blue-100 px-4 py-3 text-xs sm:text-sm text-blue-900" role="status" aria-live="polite">
+                        Άκουσε το ηχητικό μέχρι το τέλος. Το χρονόμετρο των 25 δευτερολέπτων ξεκινά μετά.
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80 space-y-4">
+                    <h3 id="audio-quiz-options-title" class="font-extrabold text-jw-navy">Διάλεξε την απάντηση</h3>
+                    <div id="audio-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    <div id="audio-quiz-feedback" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4" aria-live="polite">
+                        <p id="audio-quiz-feedback-text" class="text-sm font-extrabold text-jw-navy"></p>
+                    </div>
+                    <button id="audio-quiz-next" type="button" onclick="app.nextAudioQuizQuestion()" class="hidden w-full py-3.5 px-5 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm sm:text-base transition">
+                        Επόμενη ερώτηση →
+                    </button>
+                </div>
+            </div>
+
+            <div id="audio-quiz-complete-panel" class="hidden bg-white rounded-3xl p-7 sm:p-10 shadow-sm border border-slate-200/80 text-center space-y-4">
+                <div class="text-5xl" aria-hidden="true">🏁</div>
+                <h3 id="audio-quiz-complete-title" class="text-2xl font-black text-jw-navy">Ο γύρος ολοκληρώθηκε!</h3>
+                <p id="audio-quiz-complete-text" class="text-sm text-jw-muted">Ολοκλήρωσες και τις 14 ηχητικές ερωτήσεις.</p>
+                <p id="audio-quiz-complete-correct" class="text-lg font-extrabold text-emerald-700"></p>
+                <p id="audio-quiz-complete-score" class="text-base font-bold text-jw-navy"></p>
+                <div class="flex flex-col sm:flex-row justify-center gap-3 pt-3">
+                    <button id="audio-quiz-restart" type="button" onclick="app.startAudioQuiz()" class="px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-sm transition">↻ Παίξε ξανά</button>
+                    <button id="audio-quiz-home" type="button" onclick="app.closeAudioQuiz()" class="px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-jw-navy font-extrabold text-sm transition">⌂ Αρχική</button>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- =================================================================== -->
@@ -927,6 +1024,8 @@
     <script src="/assets/js/app/community.v2.js" defer></script>
     <script src="/assets/js/app/questions.en.v1.js" defer></script>
     <script src="/assets/js/app/i18n.v1.js" defer></script>
+    <script src="/assets/js/app/audio-quiz-data.v1.js" defer></script>
+    <script src="/assets/js/app/audio-quiz.v1.js" defer></script>
     <script src="/assets/js/app/bootstrap.v2.js" defer></script>
 
     <!-- PWA ενεργοποιείται μετά την εκκίνηση της εφαρμογής -->
