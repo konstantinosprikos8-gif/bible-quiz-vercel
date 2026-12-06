@@ -1,0 +1,43 @@
+{
+  "id": "/",
+  "name": "Βιβλικό Κουίζ Γνώσεων",
+  "short_name": "Βιβλικό Κουίζ",
+  "description": "Καθημερινές βιβλικές προκλήσεις, ατομικό παιχνίδι, online multiplayer και προσωπική μελέτη.",
+  "lang": "el-GR",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f5f8fc",
+  "theme_color": "#293c5e",
+  "categories": [
+    "education",
+    "games"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/icon-192.v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
