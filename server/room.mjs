@@ -1,7 +1,8 @@
 import { db, requireUser, readBody, json, FieldValue, cleanName } from './_firebase.mjs';
 
 const CODE = /^\d{4}$/;
-const MAX_PLAYERS = 12;
+const MAX_PLAYERS = 50;
+const PLAYER_STALE_AFTER_MS = 120_000;
 const MAX_QUESTIONS = 2000;
 // Heartbeats are sent every 8 seconds; after 60 seconds without one,
 // a roster entry is treated as disconnected for the answer barrier.
@@ -33,10 +34,11 @@ export async function handler(event) {
         correct: 0,
         answeredQIdx: -1,
         isHost: action === 'create',
-        lastSeen: Date.now()
+        lastSeen: Date.now(),
+        connected: true
       };
       const ref = rooms.doc(code);
-      await db().runTransaction(async tx => {
+      const joined = await db().runTransaction(async tx => {
         const snap = await tx.get(ref);
         if (action === 'create') {
           if (snap.exists) {
@@ -59,40 +61,54 @@ export async function handler(event) {
             createdAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp()
           });
-        } else {
-          if (!snap.exists) {
-            const e = new Error('Δεν βρέθηκε δωμάτιο με αυτόν τον κωδικό.');
-            e.statusCode = 404;
-            throw e;
-          }
-          const data = snap.data();
-          const players = data.players || {};
-          const existing = players[user.uid];
-          // Existing members may reconnect after a refresh, including on the results screen.
-          // New members cannot enter a room after its match has finished.
-          if (data.status === 'finished' && !existing) {
-            const e = new Error('Το παιχνίδι έχει ολοκληρωθεί. Ο δημιουργός μπορεί να ανοίξει νέο γύρο.');
-            e.statusCode = 409;
-            throw e;
-          }
-          if (!existing && Object.keys(players).length >= MAX_PLAYERS) {
-            const e = new Error('Το δωμάτιο είναι γεμάτο.');
-            e.statusCode = 409;
-            throw e;
-          }
-          players[user.uid] = {
-            ...player,
-            isHost: data.hostUid === user.uid,
-            score: Number(existing?.score) || 0,
-            streak: Number(existing?.streak) || 0,
-            correct: Number(existing?.correct) || 0,
-            answeredQIdx: Number.isInteger(existing?.answeredQIdx) ? existing.answeredQIdx : -1,
-            lastSeen: Date.now()
-          };
-          tx.update(ref, { players, updatedAt: FieldValue.serverTimestamp() });
+          return { isHost: true };
         }
+        if (!snap.exists) {
+          const e = new Error('Δεν βρέθηκε δωμάτιο με αυτόν τον κωδικό.');
+          e.statusCode = 404;
+          throw e;
+        }
+        const data = snap.data();
+        // Remove abandoned records that no longer send heartbeats. Without this,
+        // an old room could remain "full" forever after players close their tabs.
+        const players = { ...(data.players || {}) };
+        const now = Date.now();
+        for (const [memberUid, member] of Object.entries(players)) {
+          if (memberUid === user.uid) continue;
+          const lastSeen = Number(member?.lastSeen) || 0;
+          if (!lastSeen || now - lastSeen > PLAYER_STALE_AFTER_MS) delete players[memberUid];
+        }
+        const existing = players[user.uid] || null;
+        // Existing members may reconnect. New members cannot enter a finished match.
+        if (data.status === 'finished' && !existing) {
+          const e = new Error('Το παιχνίδι έχει ολοκληρωθεί. Ο δημιουργός μπορεί να ανοίξει νέο γύρο.');
+          e.statusCode = 409;
+          throw e;
+        }
+        const activePlayersCount = Object.values(players).filter(member => {
+          const lastSeen = Number(member?.lastSeen) || 0;
+          return lastSeen > 0 && now - lastSeen <= PLAYER_STALE_AFTER_MS;
+        }).length;
+        if (!existing && activePlayersCount >= MAX_PLAYERS) {
+          const e = new Error(`Το δωμάτιο είναι γεμάτο (μέχρι ${MAX_PLAYERS} ενεργοί παίκτες).`);
+          e.statusCode = 409;
+          throw e;
+        }
+        const isHost = data.hostUid === user.uid;
+        players[user.uid] = {
+          ...player,
+          isHost,
+          score: Number(existing?.score) || 0,
+          streak: Number(existing?.streak) || 0,
+          correct: Number(existing?.correct) || 0,
+          answeredQIdx: Number.isInteger(existing?.answeredQIdx) ? existing.answeredQIdx : -1,
+          lastSeen: now,
+          connected: true
+        };
+        tx.update(ref, { players, updatedAt: FieldValue.serverTimestamp() });
+        return { isHost };
       });
-      return json(200, { ok: true, roomCode: code, uid: user.uid });
+      return json(200, { ok: true, roomCode: code, uid: user.uid, isHost: !!joined?.isHost });
     }
 
     const code = String(body.roomCode || '');
@@ -186,7 +202,8 @@ export async function handler(event) {
           // Never accept answeredQIdx from a heartbeat. Only PLAYER_ANSWERED
           // may advance this server-owned marker; a new game resets it to -1.
           answeredQIdx: Math.max(-1, Math.min(MAX_QUESTIONS, Number.isFinite(oldAnswered) ? oldAnswered : -1)),
-          lastSeen: Date.now()
+          lastSeen: Date.now(),
+          connected: true
         };
         tx.update(ref, { [`players.${user.uid}`]: player, updatedAt: FieldValue.serverTimestamp() });
       });
@@ -399,7 +416,17 @@ export async function handler(event) {
     }
 
     if (action === 'leave') {
-      await ref.update({ [`players.${user.uid}`]: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
+      await db().runTransaction(async tx => {
+        const freshSnap = await tx.get(ref);
+        if (!freshSnap.exists) return;
+        const old = freshSnap.data().players?.[user.uid];
+        if (!old) return;
+        tx.update(ref, {
+          [`players.${user.uid}.lastSeen`]: 0,
+          [`players.${user.uid}.connected`]: false,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+      });
       return json(200, { ok: true });
     }
 

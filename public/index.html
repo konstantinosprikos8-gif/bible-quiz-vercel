@@ -428,7 +428,7 @@
                         <div class="space-y-2.5">
                             <h3 class="font-extrabold text-jw-navy text-base">Δημιουργία Νέου Δωματίου</h3>
                             <p class="text-xs text-jw-muted">Φτιάξτε δωμάτιο και μοιραστείτε τον 4ψήφιο κωδικό με την παρέα σας.</p>
-                            <button type="button" onclick="app.createOnlineRoom()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-xs transition active:scale-95">
+                            <button type="button" id="btn-online-create-room" onclick="app.createOnlineRoom()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-xs transition active:scale-95">
                                 ✨ Δημιουργία Δωματίου
                             </button>
                         </div>
@@ -443,7 +443,7 @@
                             <label for="online-join-code" class="block text-xs font-bold text-jw-navy">Κωδικός Δωματίου (4 ψηφία)</label>
                             <div class="flex gap-2">
                                 <input id="online-join-code" type="text" inputmode="numeric" maxlength="4" placeholder="1234" class="w-32 px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-jw-blue focus:outline-none font-black text-center text-lg tracking-widest text-jw-navy">
-                                <button type="button" onclick="app.joinOnlineRoom()" class="flex-1 py-3 px-4 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm transition active:scale-95">
+                                <button type="button" id="btn-online-join-room" onclick="app.joinOnlineRoom()" class="flex-1 py-3 px-4 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm transition active:scale-95">
                                     Είσοδος →
                                 </button>
                             </div>
@@ -898,39 +898,60 @@
     <script src="/firebase-config.js"></script>
     <script>window.__JW_CLOUD_BRIDGE_READY__ = new Promise(resolve => window.addEventListener('jw-cloud-bridge-ready', resolve, { once: true }));</script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, onSnapshot, collection, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.__JW_CLOUD_BRIDGE__ = {
-            enabled: false, db: null, auth: null, user: null, app: null,
+            enabled: false, db: null, auth: null, user: null, app: null, initPromise: null,
             async init() {
-                try {
-                    const cfg = window.JW_FIREBASE_CONFIG;
-                    if (!cfg || !cfg.apiKey || cfg.apiKey.startsWith('YOUR_') || !cfg.projectId || cfg.projectId.startsWith('YOUR_')) {
-                        console.warn('Firebase config missing. Add values to firebase-config.js');
+                if (this.enabled && this.user) return true;
+                if (this.initPromise) return this.initPromise;
+                this.initPromise = (async () => {
+                    try {
+                        const cfg = window.JW_FIREBASE_CONFIG;
+                        if (!cfg || !cfg.apiKey || cfg.apiKey.startsWith('YOUR_') || !cfg.projectId || cfg.projectId.startsWith('YOUR_')) {
+                            console.warn('Firebase config missing. Add values to firebase-config.js');
+                            return false;
+                        }
+                        // Reuse the default app if another initialization is already in flight.
+                        this.app = getApps().length ? getApps()[0] : initializeApp(cfg);
+                        this.auth = getAuth(this.app);
+                        this.db = getFirestore(this.app);
+                        const cred = await signInAnonymously(this.auth);
+                        this.user = cred.user;
+                        this.enabled = !!this.user;
+                        return this.enabled;
+                    } catch (error) {
+                        console.error('Firebase initialization failed:', error);
+                        this.enabled = false;
                         return false;
                     }
-                    this.app = initializeApp(cfg);
-                    this.auth = getAuth(this.app);
-                    this.db = getFirestore(this.app);
-                    const cred = await signInAnonymously(this.auth);
-                    this.user = cred.user;
-                    this.enabled = !!this.user;
-                    return this.enabled;
-                } catch (error) {
-                    console.error('Firebase initialization failed:', error);
-                    this.enabled = false;
-                    return false;
-                }
+                })();
+                try { return await this.initPromise; }
+                finally { this.initPromise = null; }
             },
             async api(path, payload) {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
                 const token = await this.user.getIdToken();
-                const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, body: JSON.stringify(payload) });
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(data.error || `Σφάλμα server (${response.status})`);
-                return data;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 20000);
+                try {
+                    const response = await fetch(path, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || `Σφάλμα server (${response.status})`);
+                    return data;
+                } catch (error) {
+                    if (error?.name === 'AbortError') throw new Error('Η σύνδεση καθυστέρησε. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
+                    throw error;
+                } finally {
+                    clearTimeout(timeoutId);
+                }
             },
             async joinRoom(roomCode, isHost, player) {
                 return this.api('/api/room', { action: isHost ? 'create' : 'join', roomCode, player });
@@ -2078,6 +2099,8 @@
                     startedMatchKey: null,
                     isRestoring: false,
                     restoreView: null,
+                    joinInFlight: false,
+                    wantsRoomRestore: false,
                     advancing: false,
                     advanceRequestInFlight: false,
                     finishHandled: false,
@@ -2280,16 +2303,44 @@
                     }
                 }
 
-                // Επαναφορά online δωματίου με το ίδιο αναγνωριστικό παίκτη μετά από F5.
+                // Με F5 δεν επανασυνδέουμε αυτόματα τον παίκτη στο ίδιο δωμάτιο.
+                // Τον επιστρέφουμε στην online είσοδο και αφαιρούμε την παλιά συμμετοχή,
+                // ώστε να ξαναβάλει τον κωδικό και να μη μένουν ξεχασμένες θέσεις.
                 const params = new URLSearchParams(window.location.search);
                 const roomParam = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
                 const savedRoom = this._restoredSession?.online?.roomCode || null;
-                let resumedOnline = false;
-                if (cloudReady && savedRoom && (!roomParam || roomParam === savedRoom)) {
-                    resumedOnline = await this.restoreOnlineRoomSession();
+                let handledOnlineEntry = false;
+                if (savedRoom && this._restoredSession?.mode === 'online') {
+                    if (cloudReady) {
+                        try { await window.__JW_CLOUD_BRIDGE__.leaveRoom(savedRoom); }
+                        catch (error) { console.warn('Η παλιά online συμμετοχή θα καθαριστεί από τον μηχανισμό αδρανών παικτών:', error); }
+                    }
+                    this.online.roomCode = null;
+                    this.online.isHost = false;
+                    this.online.status = 'lobby';
+                    this.online.playersMap.clear();
+                    this.online.isRestoring = false;
+                    this.online.wantsRoomRestore = true;
+                    this.online.startedMatchKey = null;
+                    document.getElementById('online-entry-box')?.classList.remove('hidden');
+                    document.getElementById('online-room-box')?.classList.add('hidden');
+                    const nameInput = document.getElementById('online-player-name');
+                    if (nameInput && this.online.myName) nameInput.value = this.online.myName;
+                    const joinInput = document.getElementById('online-join-code');
+                    if (joinInput) joinInput.value = '';
+                    this.mode = 'online';
+                    this.showView('online-lobby');
+                    this.showToast('Αποσυνδέθηκες από το προηγούμενο δωμάτιο λόγω ανανέωσης. Βάλε ξανά τον κωδικό για να συνδεθείς.', 'info');
+                    handledOnlineEntry = true;
+                } else if (this._restoredSession?.mode === 'online' && !savedRoom) {
+                    document.getElementById('online-entry-box')?.classList.remove('hidden');
+                    document.getElementById('online-room-box')?.classList.add('hidden');
+                    this.mode = 'online';
+                    this.showView('online-lobby', { keepScroll: true });
+                    handledOnlineEntry = true;
                 }
 
-                if (!resumedOnline) {
+                if (!handledOnlineEntry) {
                     this.restoreNonOnlineSessionView();
                     if (roomParam.length === 4) {
                         this.selectMode('online');
@@ -3640,13 +3691,22 @@
                 if (remaining > 0) {
                     const overlay = document.getElementById('online-countdown-overlay');
                     const numberEl = document.getElementById('online-countdown-number');
-                    overlay?.classList.remove('hidden');
+                    const headingEl = overlay?.querySelector('.text-sm');
                     const updateNumber = () => {
-                        const seconds = Math.max(1, Math.min(3, Math.ceil((startAt - Date.now()) / 1000)));
-                        if (numberEl) numberEl.textContent = String(seconds);
+                        const msLeft = startAt - Date.now();
+                        // Show a short preparation state while the start signal reaches
+                        // slower devices, then display a complete 3, 2, 1 sequence.
+                        overlay?.classList.remove('hidden');
+                        if (msLeft > 3000) {
+                            if (numberEl) numberEl.textContent = '…';
+                            if (headingEl) headingEl.textContent = 'Ετοιμαστείτε!';
+                            return;
+                        }
+                        if (numberEl) numberEl.textContent = String(Math.max(1, Math.min(3, Math.ceil(msLeft / 1000))));
+                        if (headingEl) headingEl.textContent = 'Ετοιμαστείτε!';
                     };
                     updateNumber();
-                    this.online.countdownTimer = setInterval(updateNumber, 100);
+                    this.online.countdownTimer = setInterval(updateNumber, 50);
                     this.online.countdownTimeout = setTimeout(finishStart, remaining);
                 } else {
                     finishStart();
@@ -3680,6 +3740,7 @@
             }
 
             createOnlineRoom() {
+                if (this.online.joinInFlight) return;
                 this.sound.playClick();
                 const name = this.getOnlinePlayerName();
                 const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -3687,6 +3748,7 @@
             }
 
             joinOnlineRoom() {
+                if (this.online.joinInFlight) return;
                 this.sound.playClick();
                 const codeInput = document.getElementById('online-join-code');
                 const code = (codeInput?.value || '').replace(/\D/g, '').slice(0, 4);
@@ -3700,53 +3762,76 @@
             }
 
             async enterOnlineRoom(roomCode, isHost, playerName) {
-                if (!window.__JW_CLOUD_BRIDGE__?.enabled) {
-                    this.showToast('Το online χρειάζεται ρύθμιση Firebase. Δες το README του πακέτου.', 'warning');
-                    return;
-                }
-                this.cleanupOnlineConnections();
-
-                this.online.roomCode = roomCode;
-                this.online.isHost = isHost;
-                this.online.status = 'lobby';
-                this.online.round = Math.max(1, this.online.round || 1);
-                this.online.startedMatchKey = null;
-                this.online.countdownUntil = 0;
-                this.online.myName = playerName;
-                this.online.playersMap.clear();
-                this.online.seenMsgIds.clear();
-
-                const me = {
-                    id: this.online.myId,
-                    name: playerName,
-                    avatar: this.online.myAvatar,
-                    score: 0,
-                    streak: 0,
-                    correct: 0,
-                    isHost: isHost,
-                    answeredQIdx: -1,
-                    lastSeen: Date.now()
-                };
-                this.online.playersMap.set(me.id, me);
+                if (this.online.joinInFlight) return;
+                this.online.joinInFlight = true;
+                const actionButtons = [document.getElementById('btn-online-create-room'), document.getElementById('btn-online-join-room')].filter(Boolean);
+                const originalLabels = actionButtons.map(btn => btn.innerHTML);
+                actionButtons.forEach(btn => { btn.disabled = true; btn.classList.add('opacity-60'); btn.innerHTML = '⏳ Σύνδεση…'; });
                 try {
-                    await window.__JW_CLOUD_BRIDGE__.joinRoom(roomCode, isHost, me);
-                } catch (error) {
-                    this.showToast(error.message || 'Δεν ήταν δυνατή η είσοδος στο δωμάτιο.', 'warning');
-                    this.online.roomCode = null;
+                    // The page can be interactive before Firebase anonymous sign-in finishes.
+                    // Wait for the bridge and share a single initialization request.
+                    try { await window.__JW_CLOUD_BRIDGE_READY__; } catch (_) {}
+                    const bridge = window.__JW_CLOUD_BRIDGE__;
+                    if (!bridge) throw new Error('Η σύνδεση online δεν είναι ακόμη έτοιμη. Δοκίμασε ξανά σε λίγα δευτερόλεπτα.');
+                    if (!bridge.enabled) await bridge.init();
+                    if (!bridge.enabled) throw new Error('Δεν ολοκληρώθηκε η σύνδεση Firebase. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
+
+                    this.cleanupOnlineConnections();
+                    this.online.roomCode = roomCode;
+                    this.online.isHost = !!isHost;
+                    this.online.status = 'lobby';
+                    this.online.round = Math.max(1, this.online.round || 1);
+                    this.online.startedMatchKey = null;
+                    this.online.countdownUntil = 0;
+                    this.online.myName = playerName;
                     this.online.playersMap.clear();
-                    return;
+                    this.online.seenMsgIds.clear();
+
+                    const me = {
+                        id: this.online.myId,
+                        name: playerName,
+                        avatar: this.online.myAvatar,
+                        score: 0,
+                        streak: 0,
+                        correct: 0,
+                        isHost: !!isHost,
+                        answeredQIdx: -1,
+                        lastSeen: Date.now()
+                    };
+                    this.online.playersMap.set(me.id, me);
+                    const joinResult = await bridge.joinRoom(roomCode, isHost, me);
+                    // The server is authoritative: a host who refreshed and re-entered
+                    // the room with its code must regain host controls.
+                    this.online.isHost = joinResult?.isHost === true;
+                    me.isHost = this.online.isHost;
+                    this.online.isRestoring = !!this.online.wantsRoomRestore;
+                    this.online.wantsRoomRestore = false;
+
+                    document.getElementById('online-entry-box')?.classList.add('hidden');
+                    document.getElementById('online-room-box')?.classList.remove('hidden');
+                    document.getElementById('online-display-code').textContent = roomCode;
+                    document.getElementById('online-host-controls')?.classList.toggle('hidden', !this.online.isHost);
+                    document.getElementById('online-guest-waiting')?.classList.toggle('hidden', this.online.isHost);
+
+                    this.renderOnlinePlayersList();
+                    this.connectMultiCloudRoom(roomCode);
+                    this.persistAppState();
+                } catch (error) {
+                    // A timed-out request may have reached the server; best-effort cleanup
+                    // prevents a phantom player from occupying a slot.
+                    try { if (window.__JW_CLOUD_BRIDGE__?.enabled) await window.__JW_CLOUD_BRIDGE__.leaveRoom(roomCode); } catch (_) {}
+                    this.online.roomCode = null;
+                    this.online.isHost = false;
+                    this.online.playersMap.clear();
+                    this.showToast(error.message || 'Δεν ήταν δυνατή η είσοδος στο δωμάτιο. Δοκίμασε ξανά.', 'warning');
+                } finally {
+                    this.online.joinInFlight = false;
+                    actionButtons.forEach((btn, index) => {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-60');
+                        btn.innerHTML = originalLabels[index];
+                    });
                 }
-
-                document.getElementById('online-entry-box').classList.add('hidden');
-                document.getElementById('online-room-box').classList.remove('hidden');
-                document.getElementById('online-display-code').textContent = roomCode;
-
-                document.getElementById('online-host-controls').classList.toggle('hidden', !isHost);
-                document.getElementById('online-guest-waiting').classList.toggle('hidden', isHost);
-
-                this.renderOnlinePlayersList();
-                this.connectMultiCloudRoom(roomCode);
-                this.persistAppState();
             }
 
             connectMultiCloudRoom(roomCode) {
@@ -3930,9 +4015,20 @@
                         this.hideOnlineCountdown();
                         if (this.online.isRestoring && Array.isArray(msg.questionIds) && msg.questionIds.length) {
                             this.online.isRestoring = false;
-                            const key = this.getOnlineMatchKey(msg.questionIds);
-                            this.online.startedMatchKey = key;
-                            this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
+                            const byId = new Map(this.getAllQuestions().map(q => [String(q.id), q]));
+                            const restoredQuestions = msg.questionIds.map(id => byId.get(String(id))).filter(Boolean);
+                            if (restoredQuestions.length === msg.questionIds.length) {
+                                this.activeQuestions = restoredQuestions;
+                                this.timeLimit = Number(msg.timeLimit) || this.timeLimit || 25;
+                                this.selectedDifficulty = msg.difficulty || this.selectedDifficulty || 'all';
+                                this.online.category = msg.category || 'all';
+                                this.currentQuestionIdx = Math.max(0, Math.min(restoredQuestions.length, stateIdx));
+                                this.online.finishHandled = false;
+                                this.finishGame({ restore: true });
+                            } else {
+                                this.showToast('Ο αγώνας ολοκληρώθηκε, αλλά λείπουν ερωτήσεις από αυτή τη συσκευή.', 'warning');
+                                this.showView('online-lobby');
+                            }
                         } else if (this.mode === 'online' && this.currentView === 'game') {
                             this.finishGame();
                         }
@@ -4026,7 +4122,11 @@
             renderOnlinePlayersList() {
                 const listEl = document.getElementById('online-players-list');
                 const countEl = document.getElementById('online-players-count');
-                const players = this.getOnlinePlayersArray();
+                const now = Date.now();
+                const players = this.getOnlinePlayersArray().filter(p => {
+                    const lastSeen = Number(p.lastSeen) || 0;
+                    return lastSeen > 0 && now - lastSeen <= 60000;
+                });
                 if (countEl) countEl.textContent = players.length;
                 if (!listEl) return;
 
@@ -4068,7 +4168,7 @@
                 this.online.status = 'playing';
                 this.online.finishHandled = false;
                 this.online.advanceRequestInFlight = false;
-                this.online.countdownUntil = Date.now() + 3000;
+                this.online.countdownUntil = Date.now() + 6000;
                 this.online.category = category;
                 this.online.advancing = false;
                 this.activeQuestions = selectedQ;
