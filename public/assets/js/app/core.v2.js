@@ -128,6 +128,7 @@ window.BibleQuizApp = class BibleQuizApp {
             roomCode: null,
             isHost: false,
             status: 'lobby', // 'lobby' | 'playing' | 'finished'
+            gameType: 'classic', // 'classic' | 'audio'
             category: 'all',
             round: 1,
             countdownUntil: 0,
@@ -176,7 +177,7 @@ window.BibleQuizApp = class BibleQuizApp {
                 if (!raw) return;
                 const saved = JSON.parse(raw);
                 if (!saved || saved.version !== 2 || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > 7 * 24 * 60 * 60 * 1000) return;
-                const allowedViews = new Set(['home', 'setup', 'online-lobby', 'game', 'results']);
+                const allowedViews = new Set(['home', 'setup', 'online-lobby', 'game', 'results', 'audio-quiz']);
                 if (['solo', 'local', 'online'].includes(saved.mode)) this.mode = saved.mode;
                 if (['all', 'easy', 'medium', 'hard'].includes(saved.selectedDifficulty)) this.selectedDifficulty = saved.selectedDifficulty;
                 if (Array.isArray(saved.selectedCategories)) {
@@ -407,7 +408,7 @@ window.BibleQuizApp = class BibleQuizApp {
         },
         showView(viewName, options = {}) {
             this.currentView = viewName;
-            const views = ['home', 'setup', 'online-lobby', 'game', 'results'];
+            const views = ['home', 'setup', 'online-lobby', 'game', 'results', 'audio-quiz'];
             views.forEach(v => {
                 const el = document.getElementById('view-' + v);
                 if (el) el.classList.toggle('hidden', v !== viewName);

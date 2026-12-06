@@ -478,13 +478,14 @@
                 let movedToNextQuestion = false;
                 try {
                     if (nextIdx >= this.activeQuestions.length) {
-                        // Ask the server first. Do not show results unless it confirms everyone is done.
+                        // Ask the server first. Do not finish unless it confirms everyone is done.
                         const accepted = await this.broadcastRoomEvent({ type: 'FINISH_GAME', players: playersList });
                         if (!accepted) return;
                         // FINISH_GAME atomically marks the room finished on the server.
                         this.currentQuestionIdx = nextIdx;
                         this.online.status = 'finished';
-                        this.finishGame();
+                        if (this.online.gameType === 'audio' && this.audioQuizState?.online) this.completeAudioQuiz();
+                        else this.finishGame();
                         return;
                     }
         
@@ -500,7 +501,8 @@
                     // Do not write a second, separate room-state update here.
                     this.currentQuestionIdx = nextIdx;
                     movedToNextQuestion = true;
-                    this.renderCurrentQuestion();
+                    if (this.online.gameType === 'audio') this.advanceOnlineAudioQuestion(nextIdx);
+                    else this.renderCurrentQuestion();
                 } catch (error) {
                     this.showToast(error.message || 'Δεν συγχρονίστηκε η επόμενη ερώτηση. Δοκιμάστε ξανά.', 'warning');
                 } finally {
