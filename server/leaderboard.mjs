@@ -13,7 +13,7 @@ export async function handler(event) {
     const name = cleanName(b.name);
     const score = Number(b.score), correct = Number(b.correct), total = Number(b.totalQuestions);
     const accuracy = Number(b.accuracy);
-    if (!name || !Number.isInteger(score) || score <= 0 || score > 1000000 || !Number.isInteger(total) || total < 1 || total > 1000 || !Number.isInteger(correct) || correct < 0 || correct > total || !Number.isFinite(accuracy) || accuracy !== Math.round(correct / total * 100) || !['easy', 'medium', 'hard'].includes(b.difficulty) || !['solo', 'online'].includes(b.mode)) {
+    if (!name || !Number.isInteger(score) || score <= 0 || score > 1000000 || !Number.isInteger(total) || total < 1 || total > 1000 || !Number.isInteger(correct) || correct < 0 || correct > total || !Number.isFinite(accuracy) || accuracy !== Math.round(correct / total * 100) || !['easy', 'medium', 'hard', 'all'].includes(b.difficulty) || !['solo', 'online'].includes(b.mode)) {
       return json(400, { error: 'Invalid score submission' });
     }
     // Per-user rate limit and idempotency. Client can submit only as its own Firebase UID.

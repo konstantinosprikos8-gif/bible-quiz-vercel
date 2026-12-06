@@ -419,11 +419,35 @@ export async function handler(event) {
       await db().runTransaction(async tx => {
         const freshSnap = await tx.get(ref);
         if (!freshSnap.exists) return;
-        const old = freshSnap.data().players?.[user.uid];
+        const freshRoom = freshSnap.data();
+        const players = { ...(freshRoom.players || {}) };
+        const old = players[user.uid];
         if (!old) return;
+
+        players[user.uid] = { ...old, lastSeen: 0, connected: false };
+        let nextHostUid = freshRoom.hostUid;
+
+        // When the host explicitly leaves from the in-game back button, pass
+        // host controls to the most recently active connected player. A refresh
+        // does not request this transfer, so the original host can re-enter.
+        if (body.transferHost === true && freshRoom.hostUid === user.uid) {
+          const now = Date.now();
+          const candidates = Object.entries(players)
+            .filter(([memberUid, member]) => memberUid !== user.uid &&
+              member?.connected !== false &&
+              Number(member?.lastSeen) > 0 &&
+              now - Number(member.lastSeen) <= PLAYER_STALE_AFTER_MS)
+            .sort((a, b) => Number(b[1].lastSeen) - Number(a[1].lastSeen));
+          if (candidates.length) {
+            nextHostUid = candidates[0][0];
+            players[user.uid] = { ...players[user.uid], isHost: false };
+            players[nextHostUid] = { ...players[nextHostUid], isHost: true };
+          }
+        }
+
         tx.update(ref, {
-          [`players.${user.uid}.lastSeen`]: 0,
-          [`players.${user.uid}.connected`]: false,
+          players,
+          hostUid: nextHostUid,
           updatedAt: FieldValue.serverTimestamp()
         });
       });

@@ -84,7 +84,7 @@ export async function handler(event) {
     const answers = Array.isArray(source.answers) ? source.answers : [];
     const mistakes = Array.isArray(source.mistakes) ? source.mistakes : [];
     const score = Number(source.score);
-    if (matchId.length < 10 || !mode || !difficulty || !Number.isInteger(score) || score < 0 || score > 5000000 || answers.length < 1 || answers.length > MAX_ANSWERS || mistakes.length > answers.length) {
+    if (matchId.length < 10 || !mode || !difficulty || !Number.isInteger(score) || score < 0 || score > 5000000 || answers.length < 1 || answers.length > MAX_ANSWERS) {
       return json(400, { error: 'Τα στοιχεία του αγώνα δεν είναι έγκυρα.' });
     }
 
@@ -99,15 +99,24 @@ export async function handler(event) {
     }));
     const correct = normalizedAnswers.filter(item => item.isCorrect).length;
     const totalQuestions = normalizedAnswers.length;
+    // A malformed optional detail in one missed question must not prevent the
+    // whole match summary from being saved. Keep four display slots for the
+    // review UI, filling unavailable options with a neutral placeholder.
     const mistakeAnswers = mistakes.slice(0, totalQuestions).map((item, index) => {
-      const question = cleanText(item?.question, 500);
-      const options = Array.isArray(item?.options) ? item.options.slice(0, 4).map(option => cleanText(option, 180)) : [];
-      const selectedIdx = Number(item?.selectedIdx);
-      const correctIdx = Number(item?.correctIdx);
-      const reference = cleanText(item?.reference, 120);
-      if (!question || options.length !== 4 || options.some(option => !option) || !Number.isInteger(selectedIdx) || selectedIdx < -1 || selectedIdx > 3 || !Number.isInteger(correctIdx) || correctIdx < 0 || correctIdx > 3 || !reference) {
-        throw error(400, 'Μία από τις λανθασμένες απαντήσεις δεν έχει έγκυρα στοιχεία.');
-      }
+      const rawOptions = Array.isArray(item?.options) ? item.options.slice(0, 4) : [];
+      const options = Array.from({ length: 4 }, (_, optionIndex) =>
+        cleanText(rawOptions[optionIndex], 180) || '—'
+      );
+      const rawSelectedIdx = Number(item?.selectedIdx);
+      const selectedIdx = Number.isInteger(rawSelectedIdx) && rawSelectedIdx >= -1 && rawSelectedIdx <= 3
+        ? rawSelectedIdx
+        : -1;
+      const rawCorrectIdx = Number(item?.correctIdx);
+      const correctIdx = Number.isInteger(rawCorrectIdx) && rawCorrectIdx >= 0 && rawCorrectIdx <= 3
+        ? rawCorrectIdx
+        : 0;
+      const question = cleanText(item?.question, 500) || `Ερώτηση ${index + 1}`;
+      const reference = cleanText(item?.reference, 120) || 'Χωρίς βιβλική αναφορά';
       const parsed = parseBookChapter(reference);
       return {
         id: `${matchId}_${index}`,
@@ -117,8 +126,9 @@ export async function handler(event) {
         options,
         selectedIdx,
         correctIdx,
-        selectedAnswer: cleanText(item?.selectedAnswer, 180),
-        correctAnswer: cleanText(item?.correctAnswer, 180),
+        selectedAnswer: cleanText(item?.selectedAnswer, 180) ||
+          (selectedIdx >= 0 ? options[selectedIdx] : 'Δεν απαντήθηκε'),
+        correctAnswer: cleanText(item?.correctAnswer, 180) || options[correctIdx],
         reference,
         explanation: cleanText(item?.explanation, 500),
         category: cleanText(item?.category, 100),

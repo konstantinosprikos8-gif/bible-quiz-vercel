@@ -454,6 +454,12 @@
 
             <!-- Βήμα Β: Αίθουσα Αναμονής (Όταν είμαστε μέσα σε δωμάτιο) -->
             <div id="online-room-box" class="hidden space-y-5">
+                <div class="flex justify-start">
+                    <button type="button" onclick="app.confirmLeaveOnlineRoom()"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-jw-navy font-extrabold text-sm transition">
+                        <span aria-hidden="true">←</span> Επιστροφή
+                    </button>
+                </div>
                 <!-- Κάρτα Κωδικού & Πρόσκλησης -->
                 <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-center justify-between gap-5">
                     <div class="space-y-1 text-center md:text-left">
@@ -562,6 +568,10 @@
                         </span>
                     </div>
 
+                    <button type="button" id="btn-online-game-leave" onclick="app.confirmLeaveOnlineRoom()"
+                        class="hidden px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-jw-navy text-xs font-extrabold shrink-0">
+                        ← Έξοδος
+                    </button>
                     <button type="button" onclick="app.openLeaderboard()" class="px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-extrabold shrink-0">
                         🏆 Leaderboard
                     </button>
@@ -704,6 +714,10 @@
 
                 <!-- Κουμπιά Ενεργειών Τέλους -->
                 <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-4">
+                    <button type="button" id="btn-online-results-leave" onclick="app.confirmLeaveOnlineRoom()"
+                        class="hidden w-full sm:w-auto px-6 py-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-jw-navy font-extrabold text-sm sm:text-base transition">
+                        ← Αποχώρηση από το δωμάτιο
+                    </button>
                     <button type="button" onclick="app.playAgainSameSettings()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
                         🔄 Παίξτε Ξανά
                     </button>
@@ -962,7 +976,7 @@
                 const unsubRoom = onSnapshot(roomRef, snap => {
                     if (!snap.exists()) return;
                     const d = snap.data();
-                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
+                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, hostUid: d.hostUid || null, round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
                 }, error => console.error('Room listener:', error));
                 const eventsRef = query(collection(this.db, 'rooms', roomCode, 'events'), orderBy('createdAt', 'desc'), limit(50));
                 let firstSnapshot = true;
@@ -975,7 +989,9 @@
             async writeRoom(roomCode, payload) { return this.api('/api/room', { action: 'state', roomCode, payload }); },
             async updatePresence(roomCode, player) { return this.api('/api/room', { action: 'presence', roomCode, player }); },
             async publishRoomEvent(roomCode, payload) { return this.api('/api/room', { action: 'event', roomCode, payload }); },
-            async leaveRoom(roomCode) { return this.api('/api/room', { action: 'leave', roomCode }); },
+            async leaveRoom(roomCode, transferHost = false) {
+                return this.api('/api/room', { action: 'leave', roomCode, transferHost: !!transferHost });
+            },
             async rematchRoom(roomCode) { return this.api('/api/room', { action: 'rematch', roomCode }); },
             async fetchLeaderboard() {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
@@ -2267,8 +2283,23 @@
             }
 
             restoreNonOnlineSessionView() {
-                if (!this._restoredSession || this.mode === 'online') return false;
+                if (!this._restoredSession) return false;
                 const view = this._restoredSession.currentView || 'home';
+                // If the user had explicitly returned to Home before refreshing,
+                // don't force them back into the Online lobby just because the last mode was Online.
+                if (this.mode === 'online') {
+                    if (view === 'home') {
+                        this.showView('home', { keepScroll: true });
+                        const scrollY = Number(this._restoredSession.scrollY) || 0;
+                        setTimeout(() => window.scrollTo({ top: scrollY, behavior: 'auto' }), 100);
+                        return true;
+                    }
+                    if (view === 'online-lobby') return false;
+                    this.showView('online-lobby', { keepScroll: true });
+                    document.getElementById('online-entry-box')?.classList.remove('hidden');
+                    document.getElementById('online-room-box')?.classList.add('hidden');
+                    return true;
+                }
                 if (view === 'game' && this.activeQuestions.length) {
                     this.showView('game', { keepScroll: true });
                     this.renderCurrentQuestion({ restore: true });
@@ -2334,7 +2365,8 @@
                     this.showView('online-lobby');
                     this.showToast('Αποσυνδέθηκες από το προηγούμενο δωμάτιο λόγω ανανέωσης. Βάλε ξανά τον κωδικό για να συνδεθείς.', 'info');
                     handledOnlineEntry = true;
-                } else if (this._restoredSession?.mode === 'online' && !savedRoom) {
+                } else if (this._restoredSession?.mode === 'online' && !savedRoom &&
+                    this._restoredSession?.currentView === 'online-lobby') {
                     document.getElementById('online-entry-box')?.classList.remove('hidden');
                     document.getElementById('online-room-box')?.classList.add('hidden');
                     this.mode = 'online';
@@ -2354,7 +2386,7 @@
 
                 // Το παλιό δημόσιο MQTT leaderboard έχει απενεργοποιηθεί· τα δεδομένα έρχονται από Firestore.
                 this.persistAppState();
-                if (this._restoredSession && !resumedOnline) {
+                if (this._restoredSession && !handledOnlineEntry) {
                     const scrollY = Number(this._restoredSession.scrollY) || 0;
                     setTimeout(() => window.scrollTo({ top: scrollY, behavior: 'auto' }), 120);
                 }
@@ -2372,6 +2404,15 @@
                 });
                 const homeBtn = document.getElementById('btn-home-nav');
                 if (homeBtn) homeBtn.classList.toggle('hidden', viewName === 'home');
+                const hasOnlineRoom = this.mode === 'online' && !!this.online.roomCode;
+                const onlineGameLeaveBtn = document.getElementById('btn-online-game-leave');
+                if (onlineGameLeaveBtn) {
+                    onlineGameLeaveBtn.classList.toggle('hidden', !(viewName === 'game' && hasOnlineRoom));
+                }
+                const onlineResultsLeaveBtn = document.getElementById('btn-online-results-leave');
+                if (onlineResultsLeaveBtn) {
+                    onlineResultsLeaveBtn.classList.toggle('hidden', !(viewName === 'results' && hasOnlineRoom));
+                }
                 if (!options.keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
                 this.persistAppState();
             }
@@ -2784,14 +2825,17 @@
                 this.studySavePromise = (async () => {
                     try {
                         if (!window.__JW_CLOUD_BRIDGE__?.enabled) throw new Error('Δεν υπάρχει σύνδεση με το Firebase. Έλεγξε τη σύνδεση και δοκίμασε ξανά.');
-                        await window.__JW_CLOUD_BRIDGE__.saveStudyMatch(match);
+                        const saveResult = await window.__JW_CLOUD_BRIDGE__.saveStudyMatch(match);
+                        if (!saveResult?.ok) throw new Error(saveResult?.error || 'Ο server δεν επιβεβαίωσε την αποθήκευση της προσωπικής μελέτης.');
                         this.studySaved = true;
+                        this.persistAppState();
                         return true;
                     } catch (error) {
                         this.studySaveStarted = false;
                         this.studySavePromise = null;
                         console.error('Personal study save failed:', error);
-                        this.showToast('Δεν αποθηκεύτηκαν ακόμη τα στοιχεία μελέτης. Μπορείς να δοκιμάσεις ξανά από την Προσωπική Μελέτη.', 'warning');
+                        const detail = String(error?.message || '').trim().slice(0, 140);
+                        this.showToast(`Δεν αποθηκεύτηκαν ακόμη τα στοιχεία μελέτης.${detail ? ` ${detail}` : ''} Δοκίμασε ξανά από την Προσωπική Μελέτη.`, 'warning');
                         return false;
                     }
                 })();
@@ -4020,7 +4064,13 @@
                             }
                         }
                         this.online.playersMap = authoritativePlayers;
-                        // The room document is authoritative, including the local player's score.
+                        // The room document is authoritative, including host transfer and the local player's score.
+                        const localRoomPlayer = authoritativePlayers.get(this.online.myId);
+                        if (localRoomPlayer) {
+                            this.online.isHost = !!localRoomPlayer.isHost;
+                            document.getElementById('online-host-controls')?.classList.toggle('hidden', !this.online.isHost);
+                            document.getElementById('online-guest-waiting')?.classList.toggle('hidden', this.online.isHost);
+                        }
                         this.renderOnlinePlayersList();
                         if (this.currentView === 'game') this.renderScoreboardStrip();
                     }
@@ -4277,7 +4327,7 @@
                 this.copyTextFallback(inviteUrl, 'Ο σύνδεσμος πρόσκλησης αντιγράφηκε! Στείλτε τον στους φίλους σας.');
             }
 
-            cleanupOnlineConnections() {
+            cleanupOnlineConnections(options = {}) {
                 this.hideOnlineCountdown();
                 if (this.online.heartbeatTimer) {
                     clearInterval(this.online.heartbeatTimer);
@@ -4288,10 +4338,60 @@
                     this.online.fbUnsubRoom = null;
                 }
                 if (this.online.roomCode && window.__JW_CLOUD_BRIDGE__?.enabled) {
-                    window.__JW_CLOUD_BRIDGE__.leaveRoom(this.online.roomCode).catch(() => {});
+                    window.__JW_CLOUD_BRIDGE__.leaveRoom(this.online.roomCode, !!options.transferHost).catch(() => {});
                 }
                 this.online.clients = [];
                 this.online.bc = null;
+            }
+
+            confirmLeaveOnlineRoom() {
+                if (!this.online.roomCode) {
+                    this.mode = 'online';
+                    document.getElementById('online-entry-box')?.classList.remove('hidden');
+                    document.getElementById('online-room-box')?.classList.add('hidden');
+                    this.showView('online-lobby');
+                    return;
+                }
+                this.openConfirmModal(
+                    'Αποχώρηση από το παιχνίδι;',
+                    'Είστε σίγουροι ότι θέλετε να αποχωρήσετε από το παιχνίδι; Θα αποσυνδεθείτε από αυτό το δωμάτιο και θα επιστρέψετε στην online οθόνη εισαγωγής κωδικού.',
+                    () => this.leaveOnlineRoomToEntry()
+                );
+            }
+
+            leaveOnlineRoomToEntry() {
+                const preservedName = this.online.myName ||
+                    (document.getElementById('online-player-name')?.value || '').trim();
+                this.stopTimer();
+                this.hideOnlineCountdown();
+                this.cleanupOnlineConnections({ transferHost: true });
+                this.online.roomCode = null;
+                this.online.isHost = false;
+                this.online.playersMap.clear();
+                this.online.status = 'lobby';
+                this.online.isRestoring = false;
+                this.online.wantsRoomRestore = false;
+                this.online.startedMatchKey = null;
+                this.online.failedMatchKey = null;
+                this.online.countdownKey = null;
+                this.online.countdownUntil = 0;
+                this.online.finishHandled = false;
+                this.mode = 'online';
+                this.studyAnswers = [];
+                this.studyMatchId = null;
+                this.studyMode = null;
+                this.studySaveStarted = false;
+                this.studySaved = false;
+                this.studySavePromise = null;
+                document.getElementById('online-room-box')?.classList.add('hidden');
+                document.getElementById('online-entry-box')?.classList.remove('hidden');
+                const nameInput = document.getElementById('online-player-name');
+                if (nameInput && preservedName) nameInput.value = preservedName;
+                const joinInput = document.getElementById('online-join-code');
+                if (joinInput) joinInput.value = '';
+                this.showView('online-lobby');
+                this.showToast('Αποχωρήσατε από το δωμάτιο. Μπορείτε να εισαγάγετε νέο κωδικό.', 'info');
+                this.persistAppState();
             }
 
             leaveOnlineRoom(silent = false) {
