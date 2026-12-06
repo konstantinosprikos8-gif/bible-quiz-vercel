@@ -1,6 +1,6 @@
 {
   "name": "bible-quiz-platform",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vercel dev",
-    "check": "node --check public/assets/js/question-bank.v2.js && node --check public/assets/js/app-helpers.v1.js && node --check public/assets/js/firebase-bridge.v1.js && node --check public/assets/js/firebase-bridge-ready.v1.js && node --check public/assets/js/app.v1.js && node --check public/assets/js/pwa.v1.js && node --check public/sw.js"
+    "check": "node --check public/assets/js/question-bank.v2.js && node --check public/assets/js/app-helpers.v1.js && node --check public/assets/js/firebase-bridge.v1.js && node --check public/assets/js/firebase-bridge-ready.v1.js && node --check public/assets/js/app.v2.js && node --check public/assets/js/pwa.v1.js && node --check public/sw.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2"
