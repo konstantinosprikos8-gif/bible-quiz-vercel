@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="title desc">
+<title id="title">Φίδι γύρω από ξύλο</title><desc id="desc">Συμβολική βιβλική εικονογράφηση: Φίδι γύρω από ξύλο</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#152b45"/><stop offset="1" stop-color="#42627b"/></linearGradient><radialGradient id="halo"><stop offset="0" stop-color="#f3d9a1" stop-opacity=".85"/><stop offset="1" stop-color="#f3d9a1" stop-opacity="0"/></radialGradient></defs>
+<rect width="720" height="480" rx="34" fill="url(#bg)"/><circle cx="360" cy="210" r="190" fill="url(#halo)"/>
+<path d="M0 370 Q150 320 290 374 T720 360 V480 H0Z" fill="#0c1e31" opacity=".55"/>
+<circle cx="360" cy="210" r="133" fill="#ffffff" fill-opacity=".10" stroke="#f3d9a1" stroke-opacity=".7" stroke-width="4"/>
+<text x="360" y="260" text-anchor="middle" font-size="150" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">🦂</text>
+<path d="M80 410 H640" stroke="#f3d9a1" stroke-opacity=".4" stroke-width="2"/>
+<text x="360" y="447" text-anchor="middle" font-size="19" fill="#fff" font-family="Arial,sans-serif">ΒΙΒΛΙΚΟ ΚΟΥΙΖ · ΕΙΚΟΝΑ 091</text>
+</svg>

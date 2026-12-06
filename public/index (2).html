@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+    <meta name="application-name" content="Βιβλικό Κουίζ">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Βιβλικό Κουίζ">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="color-scheme" content="light">
+    <link rel="canonical" href="https://bible-quiz-vercel.vercel.app/">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/favicon.v2.svg" type="image/svg+xml">
+    <link rel="icon" href="/icons/icon-192.v2.png" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.v2.png">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="el_GR">
+    <meta property="og:site_name" content="Βιβλικό Κουίζ Γνώσεων">
+    <meta property="og:url" content="https://bible-quiz-vercel.vercel.app/">
+    <meta property="og:image" content="https://bible-quiz-vercel.vercel.app/social/bible-quiz-share.v2.png">
+    <meta property="og:image:alt" content="Βιβλικό Κουίζ Γνώσεων με ανοιχτή Αγία Γραφή">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Βιβλικό Κουίζ Γνώσεων">
+    <meta name="twitter:description" content="Καθημερινές βιβλικές προκλήσεις, προσωπική μελέτη και παιχνίδι με φίλους.">
+    <meta name="twitter:image" content="https://bible-quiz-vercel.vercel.app/social/bible-quiz-share.v2.png">
+    <link rel="preload" href="/assets/css/app.v4.css" as="style">
+    <link rel="stylesheet" href="/assets/css/app.v4.css">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Βιβλικό Κουίζ Γνώσεων",
+      "description": "Ελληνικό βιβλικό κουίζ με καθημερινές προκλήσεις, ατομικό παιχνίδι, online multiplayer και προσωπική μελέτη.",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Any",
+      "inLanguage": "el-GR",
+      "url": "https://bible-quiz-vercel.vercel.app/"
+    }
+    </script>
+
+    <title>Βιβλικό Κουίζ Γνώσεων | Καθημερινή Βιβλική Πρόκληση</title>
+    <meta name="description" content="Δοκίμασε τις βιβλικές σου γνώσεις με καθημερινές προκλήσεις, ατομικό παιχνίδι και online multiplayer. Μελέτησε, μάθε και προχώρησε βήμα βήμα." />
+    <meta name="theme-color" content="#293c5e" />
+    <meta property="og:title" content="Βιβλικό Κουίζ Γνώσεων" />
+    <meta property="og:description" content="Καθημερινές βιβλικές προκλήσεις, προσωπική μελέτη και παιχνίδι με φίλους." />
+
+    <!-- Google Fonts: Inter με πλήρη υποστήριξη Ελληνικών -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+
+
+    
+
+
+
+
+</head>
+<body class="text-slate-800 antialiased selection:bg-jw-blue selection:text-white flex flex-col">
+
+
+    <!-- Canvas για Κομφετί Νίκης -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- =================================================================== -->
+    <!-- ΚΟΡΥΦΑΙΑ ΜΠΑΡΑ ΠΛΟΗΓΗΣΗΣ (HEADER)                                  -->
+    <!-- =================================================================== -->
+    <header class="sticky top-0 z-30 bg-jw-navy text-white shadow-md border-b border-white/10">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Λογότυπο & Τίτλος -->
+            <button type="button" onclick="app.confirmGoHome()" class="flex items-center gap-2.5 sm:gap-3 text-left group focus:outline-none min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-jw-blue flex items-center justify-center font-black text-lg tracking-tight shadow-inner border border-white/20 group-hover:scale-105 transition-transform shrink-0">
+                    JW
+                </div>
+                <div class="truncate">
+                    <div class="font-extrabold text-sm sm:text-lg leading-tight tracking-tight truncate">Βιβλικό Κουίζ Γνώσεων</div>
+                    <p class="text-[11px] text-blue-200 font-medium truncate">Μελέτη • Γνώση • Παιχνίδι με φίλους</p>
+                </div>
+            </button>
+
+            <!-- Κουμπιά Ελέγχου Header -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" id="btn-language-toggle" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-xs sm:text-sm font-extrabold transition" title="Change language to English" aria-label="Change language to English">🇬🇧 English</button>
+                <button type="button" onclick="app.openLeaderboard()" class="px-3 py-2 rounded-xl bg-amber-500/90 hover:bg-amber-500 text-jw-navyDark active:scale-95 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition shadow-xs" title="Παγκόσμιο Leaderboard">
+                    <span>🏆</span>
+                    <span class="hidden sm:inline">Leaderboard</span>
+                </button>
+                <button type="button" id="btn-sound-toggle" onclick="app.toggleSound()" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Ήχος">
+                    <span id="sound-icon">🔊</span>
+                    <span id="sound-label" class="hidden md:inline">Ήχος</span>
+                </button>
+                <button type="button" onclick="app.openRulesModal()" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Οδηγίες">
+                    <span>❓</span>
+                    <span class="hidden md:inline">Οδηγίες</span>
+                </button>
+                
+                <button type="button" id="btn-install-app" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Εγκατάσταση εφαρμογής" aria-label="Εγκατάσταση Βιβλικού Κουίζ">
+                    <span aria-hidden="true">📲</span>
+                    <span class="hidden lg:inline">Εγκατάσταση</span>
+                </button>
+                <button type="button" onclick="app.openBugReport()" class="px-2.5 sm:px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 active:scale-95 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Αναφορά προβλήματος">
+                    <span>🐞</span>
+                    <span class="hidden md:inline">Αναφορά</span>
+                </button>
+                <button type="button" id="btn-home-nav" onclick="app.confirmGoHome()" class="hidden px-3 py-2 rounded-xl bg-jw-blue hover:bg-jw-blueHover active:scale-95 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition shadow-xs">
+                    <span>🏠</span>
+                    <span class="hidden sm:inline">Αρχική</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- ΚΥΡΙΩΣ ΠΕΡΙΕΧΟΜΕΝΟ ΕΦΑΡΜΟΓΗΣ                                        -->
+    <!-- =================================================================== -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- =============================================================== -->
+        <!-- 1. ΑΡΧΙΚΗ ΟΘΟΝΗ (HOME VIEW)                                     -->
+        <!-- =============================================================== -->
+        <section id="view-home" class="space-y-6 animate-enter">
+            <!-- Hero Κάρτα -->
+            <div class="home-hero bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 relative overflow-hidden">
+                <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-jw-light/80 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div class="space-y-2.5 max-w-2xl">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="home-eyebrow inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold">
+                                📖 Μετάφραση Νέου Κόσμου • Βιβλικό Κουίζ
+                            </span>
+                            <span class="home-live-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold">
+                                ✨ Μάθε κάτι νέο κάθε μέρα
+                            </span>
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold text-jw-navy tracking-tight">
+                            Δοκιμάστε τις Βιβλικές σας Γνώσεις!
+                        </h1>
+                        <p class="text-sm sm:text-base text-jw-muted leading-relaxed">
+                            Επιλέξτε βαθμό δυσκολίας (<strong class="text-emerald-700">Εύκολο</strong>, <strong class="text-amber-700">Μεσαίο</strong>, <strong class="text-rose-700">Δύσκολο</strong>), παίξτε με παρέα σε
+                            <strong class="text-jw-navy">Online Δωμάτιο</strong> και ανεβείτε στην κορυφή του <strong class="text-jw-navy">Παγκόσμιου Leaderboard</strong>!
+                        </p>
+                    </div>
+
+                    <!-- Στατιστικά -->
+                    <div class="grid grid-cols-3 md:grid-cols-1 gap-2.5 shrink-0">
+                        <div class="home-stat px-4 py-2.5 rounded-2xl bg-jw-light border border-jw-blue/15 text-center md:text-left">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-jw-muted">Βάση Ερωτήσεων</div>
+                            <div id="home-total-questions" class="text-lg sm:text-xl font-black text-jw-navy">2.091</div>
+                        </div>
+                        <div class="home-stat px-4 py-2.5 rounded-2xl bg-jw-goldLight border border-jw-gold/25 text-center md:text-left">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Ρεκόρ Συνεδρίας</div>
+                            <div id="home-best-score" class="text-lg sm:text-xl font-black text-amber-700">0 π.</div>
+                        </div>
+                        <button type="button" onclick="app.openLeaderboard()" class="px-4 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-center md:text-left transition">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Κατάταξη</div>
+                            <div class="text-sm sm:text-base font-black text-emerald-700">🏆 Top Παγκόσμια</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Καθημερινή Πρόκληση & Επιτεύγματα -->
+            <section class="grid grid-cols-1 lg:grid-cols-[1.12fr_.88fr] gap-4" aria-label="Καθημερινή πρόκληση και επιτεύγματα">
+                <article class="daily-feature-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <span class="inline-flex items-center gap-2 rounded-full bg-white/80 border border-blue-100 px-3 py-1.5 text-[11px] font-extrabold text-jw-blue">☀️ Η ΠΡΟΚΛΗΣΗ ΤΗΣ ΗΜΕΡΑΣ</span>
+                        <span id="daily-challenge-date" class="text-xs font-bold text-slate-500"></span>
+                    </div>
+                    <div class="max-w-xl space-y-2">
+                        <h3 class="text-xl sm:text-2xl font-black tracking-tight text-jw-navy">10 ερωτήσεις. Μια νέα ευκαιρία για γνώση.</h3>
+                        <p id="daily-challenge-status" class="text-sm leading-relaxed text-slate-600">Μια σύντομη καθημερινή πρόκληση με ερωτήσεις από όλη τη βιβλική βιβλιοθήκη.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="button" onclick="app.startDailyChallenge()" class="daily-cta rounded-xl px-5 py-3 text-sm font-extrabold">Ξεκίνα την πρόκληση <span aria-hidden="true">→</span></button>
+                        <div class="rounded-xl bg-white/75 border border-blue-100 px-3.5 py-2 text-xs font-bold text-slate-600"><span class="text-amber-600">🔥</span> <span id="daily-challenge-streak">0</span> ημέρες σερί</div>
+                    </div>
+                    <p class="text-[10px] text-slate-500">Οι ερωτήσεις της ημέρας είναι ίδιες για όλους τους επισκέπτες την ίδια ημερομηνία σε αυτή την έκδοση.</p>
+                </article>
+
+                <article class="engagement-card p-5 sm:p-6 flex flex-col gap-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <div class="home-section-label">Η πρόοδός σου</div>
+                            <h3 class="text-lg font-black text-jw-navy mt-1">Μικρά βήματα, μεγάλη γνώση</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-2xl bg-amber-50 flex items-center justify-center text-2xl">🏅</div>
+                    </div>
+                    <div class="flex items-end justify-between gap-3">
+                        <div><div id="achievements-count" class="text-2xl font-black text-jw-navy">0/6</div><div class="text-[11px] text-slate-500 font-semibold">επιτεύγματα ξεκλειδωμένα</div></div>
+                        <button type="button" onclick="app.openPersonalStudy()" class="text-xs font-extrabold text-jw-blue hover:text-jw-navy">Δες την πρόοδό σου →</button>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div id="achievements-progress-bar" class="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400" style="width:0%"></div></div>
+                    <div id="achievement-grid" class="grid grid-cols-2 gap-2" aria-live="polite"></div>
+                    <p class="text-[10px] text-slate-400">Η πρόοδος και τα επιτεύγματα αποθηκεύονται σε αυτή τη συσκευή.</p>
+                </article>
+            </section>
+
+            <!-- 3 Τρόποι Παιχνιδιού -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                <!-- Τρόπος 1: Online Δωμάτιο (Πρώτο & Πιο Εμφανές) -->
+                <button type="button" onclick="app.selectMode('online')" class="game-mode-card group text-left bg-white hover:bg-emerald-50/40 rounded-3xl p-6 shadow-sm hover:shadow-md border-2 border-emerald-500/60 hover:border-emerald-600 transition-all active:scale-[0.99] flex flex-col justify-between gap-5 relative overflow-hidden">
+                    <div class="absolute top-3.5 right-3.5 flex flex-col items-end gap-1.5">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wide">Live Online</span>
+                        <span id="home-online-status" class="px-2 py-1 rounded-full bg-slate-100 text-slate-500 text-[9px] font-extrabold">Έλεγχος σύνδεσης…</span>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="mode-icon w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                            🌐
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-extrabold text-jw-navy">Online Δωμάτιο</h3>
+                            <p class="text-xs sm:text-sm text-jw-muted mt-1.5 leading-relaxed">
+                                Δημιουργήστε δωμάτιο με κωδικό, προσκαλέστε φίλους και παίξτε ζωντανά από κινητό ή υπολογιστή.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="w-full py-3 px-4 rounded-2xl bg-emerald-600 group-hover:bg-emerald-700 text-white font-bold text-sm text-center transition">
+                        Δημιουργία / Είσοδος →
+                    </div>
+                </button>
+
+                <!-- Τρόπος 2: Τοπικό Multiplayer -->
+                <button type="button" onclick="app.selectMode('local')" class="game-mode-card group text-left bg-white hover:bg-jw-light/40 rounded-3xl p-6 shadow-sm hover:shadow-md border-2 border-slate-200/80 hover:border-jw-blue transition-all active:scale-[0.99] flex flex-col justify-between gap-5">
+                    <div class="space-y-3">
+                        <div class="mode-icon w-14 h-14 rounded-2xl bg-jw-light text-jw-navy flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                            👨‍👩‍👧‍👦
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-lg font-extrabold text-jw-navy">Τοπικό Παιχνίδι</h3>
+                                <span class="px-2 py-0.5 rounded-md bg-blue-100 text-jw-navy text-[10px] font-bold">2–8 Παίκτες</span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-jw-muted mt-1.5 leading-relaxed">
+                                Ιδανικό για Οικογενειακή Λατρεία ή παρέα. Παίζετε εναλλάξ στην ίδια συσκευή ή σε ομάδες!
+                            </p>
+                        </div>
+                    </div>
+                    <div class="w-full py-3 px-4 rounded-2xl bg-jw-navy group-hover:bg-jw-blue text-white font-bold text-sm text-center transition">
+                        Έναρξη με Ομάδες →
+                    </div>
+                </button>
+
+                <!-- Τρόπος 3: Ατομική Εξάσκηση -->
+                <button type="button" onclick="app.selectMode('solo')" class="game-mode-card group text-left bg-white hover:bg-amber-50/40 rounded-3xl p-6 shadow-sm hover:shadow-md border-2 border-slate-200/80 hover:border-jw-gold transition-all active:scale-[0.99] flex flex-col justify-between gap-5">
+                    <div class="space-y-3">
+                        <div class="mode-icon w-14 h-14 rounded-2xl bg-jw-goldLight text-amber-700 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                            🎯
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-extrabold text-jw-navy">Ατομική Εξάσκηση</h3>
+                            <p class="text-xs sm:text-sm text-jw-muted mt-1.5 leading-relaxed">
+                                Επιλέξτε επίπεδο δυσκολίας, χτίστε σερί σωστών απαντήσεων και ανεβάστε το σκορ σας στο Leaderboard.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="w-full py-3 px-4 rounded-2xl bg-jw-blue group-hover:bg-jw-navy text-white font-bold text-sm text-center transition">
+                        Παίξτε Μόνοι →
+                    </div>
+                </button>
+            </div>
+
+            <!-- Εργαλεία: Προσωπική Μελέτη, Leaderboard & Διαχειριστής -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Προσωπική Καθημερινή Μελέτη -->
+                <div class="home-tool-card bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-2xl shrink-0">📖</div>
+                        <div>
+                            <h3 class="font-bold text-jw-navy text-sm sm:text-base">Η Προσωπική μου Μελέτη</h3>
+                            <p class="text-xs text-jw-muted">Δες την πρόοδό σου και επανάλαβε ερωτήσεις και βιβλικά σημεία που σε δυσκόλεψαν.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="app.openPersonalStudy()" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm transition active:scale-95">
+                        Άνοιγμα καθημερινής μελέτης
+                    </button>
+                </div>
+
+                <!-- Παγκόσμιο Leaderboard -->
+                <div class="home-tool-card bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-jw-goldLight text-amber-700 flex items-center justify-center text-2xl shrink-0">
+                            🏆
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-jw-navy text-sm sm:text-base">Παγκόσμιο Leaderboard</h3>
+                            <p class="text-xs text-jw-muted">Δείτε τους κορυφαίους παίκτες παγκοσμίως.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="app.openLeaderboard()" class="w-full py-2.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-jw-navyDark font-extrabold text-xs sm:text-sm transition active:scale-95">
+                        Προβολή Κατάταξης
+                    </button>
+                </div>
+
+                <!-- Διαχειριστής Ερωτήσεων -->
+                <div class="home-tool-card bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-jw-light text-jw-navy flex items-center justify-center text-2xl shrink-0">
+                            ✍️
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-jw-navy text-sm sm:text-base">Ερωτήσεις &amp; Προτάσεις</h3>
+                            <p class="text-xs text-jw-muted">Εξερευνήστε τη βάση και στείλτε προτάσεις νέων ερωτήσεων.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="app.openQuestionManager()" class="w-full py-2.5 px-4 rounded-2xl bg-jw-light hover:bg-blue-100 text-jw-navy font-bold text-xs sm:text-sm transition active:scale-95">
+                        Προβολή / Πρότεινε ερωτήσεις
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 2. ΡΥΘΜΙΣΕΙΣ ΠΑΙΧΝΙΔΙΟΥ (SETUP VIEW - SOLO & LOCAL)              -->
+        <!-- =============================================================== -->
+        <section id="view-setup" class="hidden space-y-6 animate-enter">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <span id="setup-mode-badge" class="inline-block px-3 py-1 rounded-full bg-jw-light text-jw-blue text-xs font-bold mb-1">
+                        Ρυθμίσεις Παιχνιδιού
+                    </span>
+                    <h2 class="text-2xl font-extrabold text-jw-navy">Προσαρμόστε τον Γύρο σας</h2>
+                </div>
+                <button type="button" onclick="app.showView('home')" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-jw-navy font-bold text-sm transition active:scale-95">
+                    ← Πίσω
+                </button>
+            </div>
+
+            <!-- Παίκτες / Ομάδες (Εμφανίζεται μόνο στο Τοπικό Παιχνίδι) -->
+            <div id="setup-local-players-box" class="hidden bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">Παίκτες ή Ομάδες (2 έως 8)</h3>
+                        <p class="text-xs text-jw-muted">Πατήστε στο εικονίδιο για να αλλάξετε σύμβολο ή πληκτρολογήστε όνομα.</p>
+                    </div>
+                    <button type="button" onclick="app.addLocalPlayer()" class="px-4 py-2 rounded-xl bg-jw-blue hover:bg-jw-navy text-white font-bold text-xs sm:text-sm transition active:scale-95">
+                        + Προσθήκη Παίκτη
+                    </button>
+                </div>
+                <div id="local-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            </div>
+
+            <!-- ΒΑΘΜΟΣ ΔΥΣΚΟΛΙΑΣ (DIFFICULTY SELECTOR) -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">1. Βαθμός Δυσκολίας Ερωτήσεων</h3>
+                        <p class="text-xs text-jw-muted">Καθορίζει πόσο εύκολες ή απαιτητικές θα είναι οι ερωτήσεις και τον πολλαπλασιαστή πόντων.</p>
+                    </div>
+                    <span id="setup-difficulty-bonus-badge" class="px-3 py-1 rounded-full bg-jw-light text-jw-navy text-xs font-extrabold">
+                        Πολλαπλασιαστής: 1.0x
+                    </span>
+                </div>
+                <div id="setup-difficulty-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+            </div>
+
+            <!-- Επιλογή Κατηγοριών -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">2. Θεματικές Κατηγορίες</h3>
+                        <p class="text-xs text-jw-muted">Διαθέσιμες ερωτήσεις με βάση δυσκολία &amp; κατηγορίες: <strong id="setup-selected-pool-count" class="text-jw-blue">2.091</strong></p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="app.toggleAllCategories(true)" class="px-3 py-1.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold transition">Επιλογή Όλων</button>
+                        <button type="button" onclick="app.toggleAllCategories(false)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Καθαρισμός</button>
+                    </div>
+                </div>
+                <div id="setup-categories" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- Αριθμός Ερωτήσεων & Χρόνος -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Αριθμός Ερωτήσεων -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                    <h3 class="font-extrabold text-jw-navy text-base">3. Πλήθος Ερωτήσεων</h3>
+                    <div id="setup-count-presets" class="flex flex-wrap gap-2"></div>
+                    <div class="flex items-center gap-3 pt-1">
+                        <label for="setup-custom-count" class="text-xs sm:text-sm font-semibold text-jw-muted">Ή ορίστε ακριβή αριθμό:</label>
+                        <input id="setup-custom-count" type="number" min="3" max="10000" value="10" oninput="app.setCustomQuestionCount(this.value)" class="w-24 px-3 py-2 rounded-xl border border-slate-300 font-bold text-jw-navy text-center focus:outline-none focus:border-jw-blue">
+                    </div>
+                </div>
+
+                <!-- Χρονόμετρο ανά Ερώτηση -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                    <h3 class="font-extrabold text-jw-navy text-base">4. Χρόνος ανά Ερώτηση</h3>
+                    <div id="setup-timer-presets" class="flex flex-wrap gap-2"></div>
+                    <p class="text-xs text-jw-muted">Οι γρήγορες σωστές απαντήσεις χαρίζουν επιπλέον πόντους ταχύτητας!</p>
+                </div>
+            </div>
+
+            <!-- Κουμπί Έναρξης -->
+            <div class="pt-2">
+                <button type="button" onclick="app.startLocalOrSoloGame()" class="w-full py-4 px-6 rounded-3xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-base sm:text-lg shadow-md hover:shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2">
+                    <span>🚀 Έναρξη Παιχνιδιού</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 3. ONLINE ΔΩΜΑΤΙΟ LOBBY (ONLINE LOBBY VIEW)                     -->
+        <!-- =============================================================== -->
+        <section id="view-online-lobby" class="hidden space-y-6 animate-enter">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold mb-1">
+                        🌐 Live Multiplayer Δωμάτιο
+                    </span>
+                    <h2 class="text-2xl font-extrabold text-jw-navy">Παίξτε Μαζί Online</h2>
+                </div>
+                <button type="button" onclick="app.leaveOnlineRoom()" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-jw-navy font-bold text-sm transition active:scale-95">
+                    ← Έξοδος
+                </button>
+            </div>
+
+            <!-- Βήμα Α: Είσοδος ή Δημιουργία Δωματίου -->
+            <div id="online-entry-box" class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Στοιχεία Παίκτη -->
+                    <div class="space-y-4">
+                        <h3 class="font-extrabold text-jw-navy text-lg">1. Το Προφίλ σας</h3>
+                        <div>
+                            <label for="online-player-name" class="block text-xs font-bold text-jw-muted uppercase tracking-wider mb-1.5">Το Όνομά σας</label>
+                            <input id="online-player-name" type="text" maxlength="20" placeholder="π.χ. Γιώργος ή Οικογένεια Παπαδοπούλου" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-jw-blue focus:outline-none font-bold text-jw-navy">
+                        </div>
+                        <div>
+                            <span class="block text-xs font-bold text-jw-muted uppercase tracking-wider mb-1.5">Επιλέξτε Σύμβολο</span>
+                            <div id="online-player-avatar-picker" class="flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Επιλογή Δράσης -->
+                    <div class="space-y-4 flex flex-col justify-between bg-slate-50 p-5 rounded-2xl border border-slate-200/80">
+                        <div class="space-y-2.5">
+                            <h3 class="font-extrabold text-jw-navy text-base">Δημιουργία Νέου Δωματίου</h3>
+                            <p class="text-xs text-jw-muted">Φτιάξτε δωμάτιο και μοιραστείτε τον 4ψήφιο κωδικό με την παρέα σας.</p>
+                            <button type="button" id="btn-online-create-room" onclick="app.createOnlineRoom()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-xs transition active:scale-95">
+                                ✨ Δημιουργία Δωματίου
+                            </button>
+                        </div>
+
+                        <div class="relative flex py-1 items-center">
+                            <div class="grow border-t border-slate-300"></div>
+                            <span class="shrink mx-3 text-xs font-bold text-slate-400">Ή ΜΠΕΙΤΕ ΣΕ ΥΠΑΡΧΟΝ</span>
+                            <div class="grow border-t border-slate-300"></div>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <label for="online-join-code" class="block text-xs font-bold text-jw-navy">Κωδικός Δωματίου (4 ψηφία)</label>
+                            <div class="flex gap-2">
+                                <input id="online-join-code" type="text" inputmode="numeric" maxlength="4" placeholder="1234" class="w-32 px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-jw-blue focus:outline-none font-black text-center text-lg tracking-widest text-jw-navy">
+                                <button type="button" id="btn-online-join-room" onclick="app.joinOnlineRoom()" class="flex-1 py-3 px-4 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm transition active:scale-95">
+                                    Είσοδος →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Βήμα Β: Αίθουσα Αναμονής (Όταν είμαστε μέσα σε δωμάτιο) -->
+            <div id="online-room-box" class="hidden space-y-5">
+                <!-- Κάρτα Κωδικού & Πρόσκλησης -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-center justify-between gap-5">
+                    <div class="space-y-1 text-center md:text-left">
+                        <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                            <span id="online-connection-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                🟢 Συνδεδεμένο Live
+                            </span>
+                            <span id="online-active-brokers-text" class="text-xs font-semibold text-jw-muted">Κωδικός Δωματίου:</span>
+                        </div>
+                        <div id="online-display-code" class="text-4xl sm:text-5xl font-black tracking-[0.2em] text-jw-navy select-all">
+                            0000
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
+                        <button type="button" onclick="app.copyRoomCodeOnly()" class="px-4 py-3 rounded-2xl bg-jw-light hover:bg-blue-100 text-jw-navy font-bold text-xs sm:text-sm transition active:scale-95">
+                            📋 Αντιγραφή Κωδικού
+                        </button>
+                        <button type="button" onclick="app.copyRoomInviteLink()" class="px-4 py-3 rounded-2xl bg-jw-blue hover:bg-jw-navy text-white font-bold text-xs sm:text-sm transition active:scale-95 shadow-xs">
+                            🔗 Αντιγραφή Συνδέσμου Πρόσκλησης
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Λίστα Συνδεδεμένων Παικτών -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">
+                            Παίκτες στο Δωμάτιο (<span id="online-players-count">1</span>)
+                        </h3>
+                        <button type="button" onclick="app.forceSyncOnlinePresence()" class="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-jw-navy text-xs font-bold transition">
+                            🔄 Ανανέωση
+                        </button>
+                    </div>
+                    <div id="online-players-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+                </div>
+
+                <!-- Ρυθμίσεις & Έναρξη (Μόνο για τον Δημιουργό / Host) -->
+                <div id="online-host-controls" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-5">
+                    <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">Ρυθμίσεις Αγώνα (Δημιουργός Δωματίου)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label for="online-category" class="block text-xs font-bold text-jw-muted mb-1.5">Κατηγορία Ερωτήσεων</label>
+                            <select id="online-category" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold text-jw-navy bg-white">
+                                <option value="all" selected>📚 Όλες οι κατηγορίες</option>
+                                <option value="Βιβλικά Πρόσωπα">👥 Βιβλικά Πρόσωπα</option>
+                                <option value="Βιβλία & Προφητείες">📜 Βιβλία &amp; Προφητείες</option>
+                                <option value="Γεγονότα & Θαύματα">✨ Γεγονότα &amp; Θαύματα</option>
+                                <option value="Γεωγραφία & Ιστορία">🗺️ Γεωγραφία &amp; Ιστορία</option>
+                                <option value="Παραβολές & Διδασκαλίες του Ιησού">📖 Παραβολές &amp; Διδασκαλίες</option>
+                                <option value="Βιβλικές Αρχές & Χριστιανική Ζωή">💚 Βιβλικές Αρχές &amp; Ζωή</option>
+                                <option value="Βιβλικά Εδάφια &amp; Αναφορές">🔎 Βιβλικά Εδάφια &amp; Αναφορές</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="online-difficulty" class="block text-xs font-bold text-jw-muted mb-1.5">Βαθμός Δυσκολίας</label>
+                            <select id="online-difficulty" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold text-jw-navy bg-white">
+                                <option value="all" selected="">🌈 Όλα τα Επίπεδα</option>
+                                <option value="easy">🟢 Εύκολο</option>
+                                <option value="medium">🟡 Μεσαίο (1.25x)</option>
+                                <option value="hard">🔴 Δύσκολο (1.5x)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="online-q-count" class="block text-xs font-bold text-jw-muted mb-1.5">Αριθμός Ερωτήσεων</label>
+                            <input id="online-q-count" type="number" min="1" max="10000" step="1" value="10" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold text-jw-navy bg-white">
+                            <p class="text-[11px] text-jw-muted mt-1">Από 1 έως όσες διαθέτει η επιλεγμένη κατηγορία.</p>
+                        </div>
+                        <div>
+                            <label for="online-timer-sec" class="block text-xs font-bold text-jw-muted mb-1.5">Χρόνος ανά Ερώτηση</label>
+                            <select id="online-timer-sec" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold text-jw-navy bg-white">
+                                <option value="15">15 Δευτερόλεπτα</option>
+                                <option value="25" selected="">25 Δευτερόλεπτα</option>
+                                <option value="40">40 Δευτερόλεπτα</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="app.startOnlineGameAsHost()" class="w-full py-4 px-6 rounded-3xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base sm:text-lg shadow-md transition active:scale-[0.99]">
+                        🚀 Έναρξη Αγώνα για Όλους!
+                    </button>
+                </div>
+
+                <!-- Μήνυμα Αναμονής (Για τους καλεσμένους παίκτες) -->
+                <div id="online-guest-waiting" class="hidden bg-jw-light rounded-3xl p-6 border border-jw-blue/20 text-center space-y-2">
+                    <div class="text-3xl animate-bounce">⏳</div>
+                    <h3 class="font-extrabold text-jw-navy text-base sm:text-lg">Συνδεθήκατε επιτυχώς! Αναμονή για έναρξη...</h3>
+                    <p class="text-xs sm:text-sm text-jw-muted">Ο δημιουργός ρυθμίζει τον αγώνα. Κατά τη διάρκεια, κάθε παίκτης απαντά με τον δικό του χρόνο και η επόμενη ερώτηση ανοίγει όταν απαντήσουν όλοι.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 4. ΟΘΟΝΗ ΠΑΙΧΝΙΔΙΟΥ (ACTIVE GAME VIEW)                          -->
+        <!-- =============================================================== -->
+        <section id="view-game" class="hidden space-y-5 animate-enter">
+            <!-- Πάνω Μπάρα Προόδου & Χρονομέτρου -->
+            <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="game-progress-text" class="text-xs sm:text-sm font-extrabold text-jw-navy">
+                            Ερώτηση 1 από 10
+                        </span>
+                        <span id="game-streak-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">
+                            🔥 Σερί x2
+                        </span>
+                    </div>
+
+                    <button type="button" onclick="app.openLeaderboard()" class="px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-extrabold shrink-0">
+                        🏆 Leaderboard
+                    </button>
+
+                    <!-- Χρονόμετρο -->
+                    <div id="game-timer-box" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-jw-light text-jw-navy font-black text-sm shrink-0">
+                        <span>⏱️</span>
+                        <span id="game-timer-text">25δ</span>
+                    </div>
+                </div>
+
+                <!-- Μπάρα Προόδου Ερωτήσεων & Χρόνου -->
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="game-progress-bar" class="h-full bg-jw-blue transition-all duration-300 rounded-full" style="width: 10%;"></div>
+                </div>
+                <div id="game-timer-bar-wrap" class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="game-timer-bar" class="h-full bg-emerald-500 transition-all duration-200 rounded-full" style="width: 100%;"></div>
+                </div>
+
+                <!-- Ζωντανή Βαθμολογία Παικτών (Scoreboard Strip) -->
+                <div id="game-scoreboard-strip" class="flex items-center gap-2 overflow-x-auto pt-1 pb-0.5"></div>
+            </div>
+
+            <!-- Ειδοποίηση Σειράς Παίκτη (Για Τοπικό Παιχνίδι) -->
+            <div id="game-turn-banner" class="hidden bg-jw-navy text-white rounded-2xl px-5 py-3 flex items-center justify-between shadow-sm">
+                <div class="flex items-center gap-2.5">
+                    <span id="game-turn-avatar" class="text-2xl">🦁</span>
+                    <div>
+                        <div class="text-[11px] uppercase tracking-wider text-blue-200 font-bold">Τώρα παίζει</div>
+                        <div id="game-turn-name" class="font-extrabold text-sm sm:text-base">Ομάδα Α</div>
+                    </div>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold">Η σειρά σας!</span>
+            </div>
+
+            <!-- Κύρια Κάρτα Ερώτησης -->
+            <div id="game-question-card" class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 space-y-6">
+                <!-- Κατηγορία, Δυσκολία & Βοήθειες -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="game-q-category" class="px-3.5 py-1.5 rounded-full bg-jw-light text-jw-blue text-xs font-extrabold">
+                            📖 Βιβλικά Πρόσωπα
+                        </span>
+                        <span id="game-q-difficulty" class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">
+                            🟢 Εύκολο
+                        </span>
+                    </div>
+
+                    <!-- 3 Βοηθήματα (Lifelines) -->
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="lifeline-5050" onclick="app.useLifeline5050()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:pointer-events-none" title="Αφαιρεί 2 λάθος απαντήσεις">
+                            ✂️ 50:50
+                        </button>
+                        <button type="button" id="lifeline-hint" onclick="app.useLifelineHint()" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-jw-navy font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:pointer-events-none" title="Δείχνει το βιβλίο της Αγίας Γραφής">
+                            📜 Υπόδειξη
+                        </button>
+                        <button type="button" id="lifeline-swap" onclick="app.useLifelineSwap()" class="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:pointer-events-none" title="Αντικαθιστά την ερώτηση με άλλη">
+                            ⏩ Αλλαγή
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Προαιρετική εικόνα ερώτησης (τοπικό αρχείο, χωρίς εξωτερικό host) -->
+                <figure id="game-question-image-wrapper" class="hidden rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <img id="game-question-image" src="" alt="Ενδεικτική βιβλική εικονογράφηση" class="w-full max-h-72 object-contain p-2" loading="lazy" decoding="async">
+                    <figcaption class="px-3 pb-3 text-center text-[10px] font-semibold text-slate-500">Ενδεικτική εικονογράφηση — όχι ιστορικό πορτρέτο</figcaption>
+                </figure>
+
+                <!-- Κείμενο Ερώτησης -->
+                <div id="game-question-language-note" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold" role="note"></div>
+                <h2 id="game-question-text" class="text-lg sm:text-2xl font-extrabold text-jw-navy leading-snug">
+                    Φόρτωση ερώτησης...
+                </h2>
+
+                <!-- Πλαίσιο Υπόδειξης Βιβλίου -->
+                <div id="game-hint-banner" class="hidden px-4 py-3 rounded-2xl bg-jw-goldLight border border-jw-gold/30 text-amber-900 text-xs sm:text-sm font-bold flex items-center gap-2 animate-pop">
+                    <span>📜</span>
+                    <span id="game-hint-text">Υπόδειξη: Ψάξτε στο βιβλίο Γένεση</span>
+                </div>
+
+                <!-- 4 Επιλογές Απάντησης -->
+                <div id="game-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
+
+                <!-- Πλαίσιο Επεξήγησης & Γραφικής Αναφοράς (Μετά την Απάντηση) -->
+                <div id="game-feedback-box" class="hidden rounded-2xl p-5 border-2 space-y-3 animate-pop">
+                    <div class="flex items-start gap-3">
+                        <div id="game-feedback-icon" class="text-2xl sm:text-3xl shrink-0">✅</div>
+                        <div class="space-y-1 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h4 id="game-feedback-title" class="font-extrabold text-base sm:text-lg">Σωστή Απάντηση!</h4>
+                                <span id="game-feedback-ref" class="px-3 py-1 rounded-full bg-white/80 text-jw-navy font-extrabold text-xs border border-slate-200">
+                                    📖 Γένεση 1:1
+                                </span>
+                            </div>
+                            <p id="game-feedback-explanation" class="text-xs sm:text-sm leading-relaxed text-slate-700"></p>
+                        </div>
+                    </div>
+
+                    <div id="game-online-wait-status" class="hidden text-xs font-bold text-jw-blue pt-1">
+                        ⏳ Αναμονή για τους υπόλοιπους παίκτες...
+                    </div>
+
+                    <div class="pt-1 flex justify-end">
+                        <button type="button" id="btn-next-question" onclick="app.nextQuestion()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
+                            Επόμενη Ερώτηση →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 5. ΟΘΟΝΗ ΑΠΟΤΕΛΕΣΜΑΤΩΝ (RESULTS VIEW)                           -->
+        <!-- =============================================================== -->
+        <section id="view-results" class="hidden space-y-6 animate-enter">
+            <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-slate-200/80 text-center space-y-6">
+                <div id="results-trophy" class="text-6xl sm:text-7xl animate-pop">🏆</div>
+                <div class="space-y-1.5">
+                    <h2 id="results-title" class="text-2xl sm:text-3xl font-black text-jw-navy">Συγχαρητήρια!</h2>
+                    <p id="results-subtitle" class="text-sm sm:text-base text-jw-muted">Ολοκληρώσατε το Βιβλικό Κουίζ Γνώσεων!</p>
+                </div>
+
+                <!-- Καταχώρηση στο Παγκόσμιο Leaderboard (Για Solo) -->
+                <div id="results-leaderboard-submit-box" class="hidden max-w-xl mx-auto p-4 rounded-2xl bg-jw-goldLight border border-jw-gold/40 space-y-3 text-left">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-extrabold text-sm text-amber-900">🌍 Καταχωρήστε το σκορ σας στο Παγκόσμιο Leaderboard!</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="results-global-name" type="text" maxlength="20" placeholder="Το όνομά σας (π.χ. Νίκος Α.)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white font-bold text-sm text-jw-navy focus:outline-none">
+                        <button type="button" id="btn-submit-global-score" onclick="app.submitSoloScoreToLeaderboard()" class="px-5 py-2.5 rounded-xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm transition active:scale-95 shrink-0">
+                            🏆 Δημοσίευση Σκορ
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Βάθρο Νικητών / Κατάταξη -->
+                <div id="results-podium" class="max-w-2xl mx-auto space-y-3 text-left"></div>
+
+                <!-- Συνοπτικά Στατιστικά -->
+                <div id="results-stats-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto pt-2"></div>
+
+                <!-- Κουμπιά Ενεργειών Τέλους -->
+                <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-4">
+                    <button type="button" onclick="app.playAgainSameSettings()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
+                        🔄 Παίξτε Ξανά
+                    </button>
+                    <button type="button" onclick="app.openLeaderboard()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-jw-navyDark font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
+                        🏆 Παγκόσμιο Leaderboard
+                    </button>
+                    <button type="button" onclick="app.openPersonalStudy()" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-sm transition active:scale-95">
+                        📖 Η Προσωπική μου Μελέτη
+                    </button>
+                    <button type="button" onclick="app.showView('home')" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-jw-light hover:bg-blue-100 text-jw-navy font-extrabold text-sm sm:text-base transition active:scale-95">
+                        🏠 Αρχική
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- ΥΠΟΣΕΛΙΔΟ (FOOTER)                                                  -->
+    <!-- =================================================================== -->
+    <footer class="py-5 px-4 text-center text-xs text-jw-muted border-t border-slate-200/70 bg-white/60">
+        Βιβλικό Κουίζ Γνώσεων • Ερωτήσεις βασισμένες στη Μετάφραση Νέου Κόσμου (jw.org)
+    </footer>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 0: ΠΑΓΚΟΣΜΙΟ LEADERBOARD (GLOBAL LEADERBOARD MODAL)           -->
+    <!-- =================================================================== -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-pop">
+            <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="font-extrabold text-lg sm:text-xl">🏆 Παγκόσμιο Leaderboard</h3>
+                        <span id="lb-sync-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 text-[11px] font-bold">
+                            🟢 Live Cloud
+                        </span>
+                    </div>
+                    <p class="text-xs text-blue-200">Οι κορυφαίες επιδόσεις παικτών σε πραγματικό χρόνο</p>
+                </div>
+                <button type="button" onclick="app.closeLeaderboard()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold shrink-0">✕</button>
+            </div>
+
+            <!-- Φίλτρα Δυσκολίας Leaderboard -->
+            <div class="px-6 pt-4 pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                <div id="lb-filter-tabs" class="flex flex-wrap gap-1.5"></div>
+                <button type="button" onclick="app.refreshLeaderboard()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-jw-navy text-xs font-bold">
+                    🔄 Ανανέωση
+                </button>
+            </div>
+
+            <!-- Λίστα Κατάταξης -->
+            <div id="lb-list-container" class="p-5 sm:p-6 overflow-y-auto space-y-2.5 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 1: ΒΑΣΗ & ΔΙΑΧΕΙΡΙΣΤΗΣ ΕΡΩΤΗΣΕΩΝ                               -->
+    <!-- =================================================================== -->
+    <div id="q-manager-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-pop">
+            <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between">
+                <div>
+                    <h3 class="font-extrabold text-lg">✍️ Βάση &amp; Διαχειριστής Βιβλικών Ερωτήσεων</h3>
+                    <p class="text-xs text-blue-200">Σύνολο διαθέσιμων ερωτήσεων: <span id="qm-count-label" class="font-bold">2.091</span></p>
+                </div>
+                <button type="button" onclick="app.closeQuestionManager()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold">✕</button>
+            </div>
+
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-6">
+                <!-- Πρόταση νέας ερώτησης προς έγκριση διαχειριστή -->
+                <div class="bg-jw-light/70 rounded-2xl p-4 sm:p-5 border border-jw-blue/20 space-y-3">
+                    <h4 class="font-extrabold text-jw-navy text-sm sm:text-base">💡 Πρότεινε ερώτηση</h4>
+                    <p class="text-xs text-jw-muted">Οι προτάσεις αποθηκεύονται για έλεγχο και δεν μπαίνουν αυτόματα στο παιχνίδι.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><label class="block text-xs font-bold text-jw-muted mb-1">Κατηγορία</label><select id="qm-cat" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-jw-navy"></select></div>
+                        <div><label class="block text-xs font-bold text-jw-muted mb-1">Δυσκολία</label><select id="qm-diff" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-jw-navy"><option value="easy">🟢 Εύκολο</option><option value="medium" selected>🟡 Μεσαίο</option><option value="hard">🔴 Δύσκολο</option></select></div>
+                        <div><label class="block text-xs font-bold text-jw-muted mb-1">Γραφική αναφορά</label><input id="qm-ref" type="text" placeholder="π.χ. Γένεση 1:1" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"></div>
+                    </div>
+                    <div><label class="block text-xs font-bold text-jw-muted mb-1">Ερώτηση</label><input id="qm-q" type="text" placeholder="Γράψε την ερώτηση..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><input id="qm-opt0" type="text" placeholder="Επιλογή Α" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><input id="qm-opt1" type="text" placeholder="Επιλογή Β" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><input id="qm-opt2" type="text" placeholder="Επιλογή Γ" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><input id="qm-opt3" type="text" placeholder="Επιλογή Δ" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label class="block text-xs font-bold text-jw-muted mb-1">Σωστή επιλογή</label><select id="qm-correct" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-emerald-700"><option value="0">Επιλογή Α</option><option value="1">Επιλογή Β</option><option value="2">Επιλογή Γ</option><option value="3">Επιλογή Δ</option></select></div><div><label class="block text-xs font-bold text-jw-muted mb-1">Επεξήγηση (προαιρετικά)</label><input id="qm-exp" type="text" placeholder="Σύντομη εξήγηση..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"></div></div>
+                    <button type="button" onclick="app.submitQuestionSuggestion()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">📨 Αποστολή πρότασης</button>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-jw-navy text-sm">📥 Προτάσεις που έλαβα</h4><p class="text-xs text-jw-muted">Ο διαχειριστής μπορεί να δει εδώ τις προτάσεις μετά τη σύνδεση του λογαριασμού του.</p></div><div class="flex flex-wrap gap-2"><button type="button" onclick="app.copyAdminUid()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-jw-navy text-xs font-bold">Αντιγραφή ID διαχειριστή</button><button type="button" onclick="app.loadQuestionSuggestions()" class="px-4 py-2 rounded-xl bg-jw-light text-jw-navy text-xs font-bold">Φόρτωση προτάσεων</button></div></div>
+                    <div id="qm-suggestions" class="space-y-2 text-xs text-jw-muted">Δεν έχουν φορτωθεί προτάσεις.</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-rose-200 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div><h4 class="font-extrabold text-jw-navy text-sm">🐞 Αναφορές προβλημάτων</h4><p class="text-xs text-jw-muted">Οι αναφορές των παικτών αποθηκεύονται σε ιδιωτικά εισερχόμενα, ορατά μόνο στον διαχειριστή.</p></div>
+                        <button type="button" onclick="app.loadBugReports()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold">Φόρτωση αναφορών</button>
+                    </div>
+                    <div id="qm-bug-reports" class="space-y-2 text-xs text-jw-muted">Δεν έχουν φορτωθεί αναφορές.</div>
+                </div>
+
+                <!-- Αναζήτηση & Λίστα Υπαρχουσών Ερωτήσεων -->
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h4 class="font-extrabold text-jw-navy text-sm sm:text-base">Αναζήτηση στη βάση ερωτήσεων</h4>
+                        <input id="qm-search" type="text" oninput="app.renderQuestionManagerList()" placeholder="🔍 Αναζήτηση λέξης, βιβλίου ή εδαφίου..." class="w-64 sm:w-80 px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm">
+                    </div>
+                    <div id="qm-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ΑΝΑΦΟΡΑ ΠΡΟΒΛΗΜΑΤΟΣ / ΛΑΘΟΥΣ                                       -->
+    <!-- =================================================================== -->
+    <div id="bug-report-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl animate-pop space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <div><h3 class="font-extrabold text-lg text-jw-navy">🐞 Αναφορά προβλήματος</h3><p class="text-xs text-jw-muted mt-1">Βοήθησέ μας να βελτιώσουμε το Βιβλικό Κουίζ.</p></div>
+                <button type="button" onclick="app.closeBugReport()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+            </div>
+            <div class="rounded-xl bg-jw-light p-3 text-xs text-jw-navy">Η αναφορά θα αποθηκευτεί με ασφάλεια και θα εμφανιστεί στα ιδιωτικά εισερχόμενα του διαχειριστή. Μην γράφεις κωδικούς ή ευαίσθητα προσωπικά στοιχεία.</div>
+            <div><label for="bug-report-type" class="block text-xs font-bold text-jw-muted mb-1.5">Τι θέλεις να αναφέρεις;</label><select id="bug-report-type" class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white text-sm"><option value="bug">Τεχνικό πρόβλημα / bug</option><option value="wrong_question">Λάθος ή ασαφής ερώτηση</option><option value="suggestion">Ιδέα / πρόταση βελτίωσης</option><option value="other">Άλλο</option></select></div>
+            <div><label for="bug-report-title" class="block text-xs font-bold text-jw-muted mb-1.5">Σύντομος τίτλος</label><input id="bug-report-title" maxlength="120" class="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm" placeholder="π.χ. Δεν προχωράει η επόμενη ερώτηση"></div>
+            <div><label for="bug-report-details" class="block text-xs font-bold text-jw-muted mb-1.5">Περιγραφή</label><textarea id="bug-report-details" maxlength="3000" rows="5" class="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm" placeholder="Τι συνέβη; Τι περίμενες να γίνει; Αν μπορείς, γράψε τα βήματα που το προκαλούν."></textarea></div>
+            <div><label for="bug-report-contact" class="block text-xs font-bold text-jw-muted mb-1.5">Στοιχείο επικοινωνίας (προαιρετικό)</label><input id="bug-report-contact" maxlength="120" class="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm" placeholder="Email ή όνομα, μόνο αν θέλεις απάντηση"></div>
+            <div class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end"><button type="button" onclick="app.closeBugReport()" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Ακύρωση</button><button type="button" onclick="app.submitBugReport()" class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold">📨 Αποστολή αναφοράς</button></div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 2: ΟΔΗΓΙΕΣ ΠΑΙΧΝΙΔΙΟΥ                                         -->
+    <!-- =================================================================== -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl animate-pop">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-lg text-jw-navy">📖 Πώς Παίζεται το Κουίζ</h3>
+                <button type="button" onclick="app.closeRulesModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <p><strong>1. Βαθμός Δυσκολίας &amp; Πόντοι:</strong> Το <strong>Εύκολο</strong> δίνει 1.0x πόντους, το <strong>Μεσαίο</strong> 1.25x και το <strong>Δύσκολο</strong> 1.5x (+ έως 50 μπόνους ταχύτητας &amp; +25 σερί)!</p>
+                <p><strong>2. Online Δωμάτιο:</strong> Πατήστε <em>Online Δωμάτιο → Δημιουργία</em>. Ο 4ψήφιος κωδικός συγχρονίζεται αυτόματα σε πολλαπλούς cloud servers ώστε να συνδέονται αμέσως κινητά και υπολογιστές.</p>
+                <p><strong>3. Παγκόσμιο Leaderboard:</strong> Τα αποτελέσματα των αγώνων δημοσιεύονται στην παγκόσμια κατάταξη για να συγκρίνετε τις επιδόσεις σας.</p>
+                <p><strong>4. Βοηθήματα:</strong> Χρησιμοποιήστε <strong>✂️ 50:50</strong>, <strong>📜 Υπόδειξη</strong> ή <strong>⏩ Αλλαγή</strong> όταν δυσκολεύεστε.</p>
+            </div>
+            <button type="button" onclick="app.closeRulesModal()" class="w-full py-3 rounded-2xl bg-jw-navy text-white font-bold text-sm">Κατάλαβα!</button>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 3: ΕΠΙΒΕΒΑΙΩΣΗ ΕΝΕΡΓΕΙΑΣ                                      -->
+    <!-- =================================================================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-pop">
+            <h3 id="confirm-title" class="font-extrabold text-lg text-jw-navy">Επιβεβαίωση</h3>
+            <p id="confirm-message" class="text-sm text-jw-muted leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-jw-navy text-sm font-bold">Άκυρο</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl bg-jw-navy hover:bg-jw-blue text-white text-sm font-bold">Συνέχεια</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Αντίστροφη μέτρηση πριν από κάθε online αγώνα -->
+    <div id="online-countdown-overlay" class="hidden fixed inset-0 z-[80] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-5" role="status" aria-live="assertive">
+        <div class="online-countdown-content text-center text-white space-y-4">
+            <div class="text-sm sm:text-base font-extrabold tracking-[0.22em] uppercase text-blue-200">Ετοιμαστείτε!</div>
+            <div id="online-countdown-number" class="online-countdown-number font-black tabular-nums">3</div>
+            <div class="text-lg sm:text-2xl font-bold">Ο online αγώνας ξεκινά…</div>
+            <div class="text-sm text-slate-300">Καλή επιτυχία σε όλους τους παίκτες!</div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ΚΥΡΙΩΣ SCRIPT ΕΦΑΡΜΟΓΗΣ & ΒΑΣΗ ΒΙΒΛΙΚΩΝ ΕΡΩΤΗΣΕΩΝ             -->
+    <!-- =================================================================== -->
+    <!-- MODAL: ΠΡΟΣΩΠΙΚΗ ΚΑΘΗΜΕΡΙΝΗ ΜΕΛΕΤΗ -->
+    <div id="personal-study-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 study-modal-overlay">
+        <div id="personal-study-dialog" class="bg-white rounded-3xl max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden animate-pop study-modal-dialog">
+            <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between gap-3 study-modal-header">
+                <div>
+                    <h3 class="font-extrabold text-lg sm:text-xl">📖 Η Προσωπική μου Μελέτη</h3>
+                    <p class="text-xs text-blue-200">Καθημερινή επανάληψη βασισμένη στις δικές σου απαντήσεις</p>
+                </div>
+                <button type="button" onclick="app.closePersonalStudy()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold">✕</button>
+            </div>
+            <div id="personal-study-content" class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 study-modal-content">
+                <div class="text-center text-sm text-jw-muted py-8">⏳ Φόρτωση της προσωπικής σου μελέτης...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/firebase-config.js"></script>
+    <script src="/assets/js/firebase-bridge-ready.v1.js"></script>
+    <script type="module" src="/assets/js/firebase-bridge.v1.js"></script>
+
+    <!-- Βάση ερωτήσεων και κοινά βοηθητικά εργαλεία -->
+    <script src="/assets/js/question-bank.v2.js" defer></script>
+    <script src="/assets/js/app-helpers.v1.js" defer></script>
+
+    <!-- Κύρια εφαρμογή: κάθε αρχείο έχει μία ξεκάθαρη ευθύνη -->
+    <script src="/assets/js/app/core.v2.js" defer></script>
+    <script src="/assets/js/app/home.v2.js" defer></script>
+    <script src="/assets/js/app/setup.v2.js" defer></script>
+    <script src="/assets/js/app/study.v2.js" defer></script>
+    <script src="/assets/js/app/gameplay.v2.js" defer></script>
+    <script src="/assets/js/app/multiplayer.v2.js" defer></script>
+    <script src="/assets/js/app/leaderboard.v2.js" defer></script>
+    <script src="/assets/js/app/community.v2.js" defer></script>
+    <script src="/assets/js/app/questions.en.v1.js" defer></script>
+    <script src="/assets/js/app/i18n.v1.js" defer></script>
+    <script src="/assets/js/app/bootstrap.v2.js" defer></script>
+
+    <!-- PWA ενεργοποιείται μετά την εκκίνηση της εφαρμογής -->
+    <script src="/assets/js/pwa.v1.js" defer></script>
+<!-- Η συμβουλή επίδοσης αποδίδεται πλέον μία φορά από το κύριο script. -->
+</body>
+</html>
