@@ -1220,6 +1220,7 @@ class BibleQuizApp {
                             ${letters[idx]}
                         </span>
                         <span class="font-bold text-sm sm:text-base text-slate-800 leading-snug">${optText}</span>
+                        <span class="answer-state-icon" aria-hidden="true"></span>
                     </button>
                 `).join('');
 
@@ -1242,10 +1243,13 @@ class BibleQuizApp {
                     const btn = document.getElementById(`opt-btn-${i}`);
                     if (!btn) continue;
                     btn.disabled = true;
-                    btn.classList.remove('hover:border-jw-blue', 'hover:bg-jw-light/50');
-                    if (i === q.correct) btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
-                    else if (i === selectedIdx && !isCorrect) btn.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-900');
-                    else btn.classList.add('opacity-55');
+                    btn.classList.remove(
+                        'hover:border-jw-blue', 'hover:bg-jw-light/50',
+                        'answer-state-correct', 'answer-state-wrong', 'answer-state-muted'
+                    );
+                    if (i === q.correct) btn.classList.add('answer-state-correct');
+                    else if (i === selectedIdx && !isCorrect) btn.classList.add('answer-state-wrong');
+                    else btn.classList.add('answer-state-muted');
                 }
                 const fbBox = document.getElementById('game-feedback-box');
                 fbBox.classList.remove('hidden', 'border-emerald-300', 'bg-emerald-50/70', 'border-rose-300', 'bg-rose-50/70');
@@ -1470,16 +1474,17 @@ class BibleQuizApp {
                     const btn = document.getElementById(`opt-btn-${i}`);
                     if (!btn) continue;
                     btn.disabled = true;
-                    btn.classList.remove('hover:border-jw-blue', 'hover:bg-jw-light/50');
+                    btn.classList.remove(
+                        'hover:border-jw-blue', 'hover:bg-jw-light/50',
+                        'answer-state-correct', 'answer-state-wrong', 'answer-state-muted'
+                    );
 
                     if (i === q.correct) {
-                        btn.classList.remove('border-slate-200', 'bg-white');
-                        btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+                        btn.classList.add('answer-state-correct');
                     } else if (i === selectedIdx && !isCorrect) {
-                        btn.classList.remove('border-slate-200', 'bg-white');
-                        btn.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-900', 'animate-shake');
+                        btn.classList.add('answer-state-wrong');
                     } else {
-                        btn.classList.add('opacity-55');
+                        btn.classList.add('answer-state-muted');
                     }
                 }
 
