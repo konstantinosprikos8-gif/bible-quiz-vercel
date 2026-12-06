@@ -1,60 +1,80 @@
-# Βιβλικό Κουίζ — μεταφορά σε Vercel + Firebase
+# Βιβλικό Κουίζ — modular frontend, SEO και PWA
 
-Αυτό το πακέτο χρησιμοποιεί την έκδοση του παιχνιδιού που επιλέχθηκε ως σωστή: **1.769 ερωτήσεις**. Η έκδοση Netlify παραμένει ανέγγιχτη μέχρι να ολοκληρωθεί και να δοκιμαστεί η νέα δημοσίευση.
+Έκδοση 1.2.1. Η αναβάθμιση διατηρεί τον υπάρχοντα κορμό του παιχνιδιού, τα Vercel API routes και το Firebase project. Δεν απαιτείται framework migration ή νέο build tool.
 
-## Τι περιλαμβάνει
+## Νέα οργάνωση αρχείων
 
-- `public/index.html`: η επιλεγμένη έκδοση του παιχνιδιού με 1.769 ερωτήσεις.
-- `public/firebase-config.js`: δημόσιες ρυθμίσεις Firebase για τον browser (δεν περιέχει service-account κλειδί).
-- `api/room.mjs`: endpoint για Online Δωμάτια.
-- `api/leaderboard.mjs`: endpoint για βαθμολογίες.
-- `api/suggestions.mjs`: endpoint για προτάσεις ερωτήσεων.
-- `api/study.mjs` και `server/study.mjs`: ασφαλής αποθήκευση προσωπικών αποτελεσμάτων και λαθών ανά Firebase χρήστη.
-- `server/`: οι Firebase Admin handlers.
+- `public/index.html`: μικρότερο HTML shell με metadata, προσβάσιμη κύρια επικεφαλίδα και συνδέσεις στα assets.
+- `public/assets/css/app.v1.css`: τα υπάρχοντα styles σε εξωτερικό, cacheable CSS.
+- `public/assets/js/question-bank.v2.js`: δημιουργία/δεδομένα βιβλικών ερωτήσεων.
+- `public/assets/js/app-helpers.v1.js`: ηχητικά εφέ, confetti και κοινόχρηστες browser helpers.
+- `public/assets/js/app.v1.js`: κύρια κλάση εφαρμογής και αλληλεπιδράσεις.
+- `public/assets/js/firebase-bridge.v1.js`: Firebase browser bridge.
+- `public/assets/js/pwa.v1.js`: κουμπί εγκατάστασης και εγγραφή Service Worker.
+- `public/manifest.webmanifest`, `public/sw.js`, `public/icons/`: PWA manifest, offline shell και εικονίδια.
+- `public/robots.txt`, `public/sitemap.xml`, metadata και JSON-LD: βασικό SEO και κοινωνική κοινοποίηση.
 
-Η έκδοση περιλαμβάνει 250 πρόσθετες ερωτήσεις (125 Σωστό/Λάθος και 125 Συμπλήρωση Κενού) πάνω στη βάση των 1.519. Η γραμμή αποθήκευσης `answeredQIdx` έχει επίσης διορθωθεί ώστε η τιμή `0` (πρώτη ερώτηση) να μη μετατρέπεται κατά λάθος σε `-1`. Προστέθηκε η «Προσωπική Καθημερινή Μελέτη»: αποθηκεύει ατομικούς και online αγώνες, καταγράφει τα λάθη και προτείνει βιβλία, κεφάλαια και παραπομπές για επανάληψη.
+Τα `question-bank.v2.js`, `app-helpers.v1.js` και `app.v1.js` φορτώνονται ως classic scripts με `defer`, με την ίδια σειρά, ώστε οι υπάρχουσες global bindings να παραμείνουν συμβατές.
 
-## Δημοσίευση στο Vercel μέσω GitHub
+## Βελτιώσεις ταχύτητας
 
-1. Αποσυμπίεσε το ZIP στον υπολογιστή σου. Μην ανεβάσεις το ZIP σαν ένα μόνο αρχείο στο GitHub· πρέπει να ανέβουν τα περιεχόμενά του με τους φακέλους `api`, `public` και `server`.
-2. Δημιούργησε **νέο ιδιωτικό ή δημόσιο repository** στο GitHub, π.χ. `bible-quiz-vercel`. Μην πειράξεις το υπάρχον repository του Netlify.
-3. Ανέβασε τα αρχεία και τους φακέλους του αποσυμπιεσμένου project στη ρίζα του νέου repository.
-4. Συνδέσου στο Vercel με GitHub, επίλεξε **Add New → Project** και κάνε Import το νέο repository.
-5. Στις ρυθμίσεις του project βάλε:
-   - Framework Preset: **Other**
-   - Root Directory: `./`
-   - Build Command: κενό / χωρίς build command
-   - Output Directory: `public`
-   - Install Command: `npm install` (ή άφησε την προεπιλογή)
-6. Στις **Environment Variables**, πρόσθεσε:
-   - `FIREBASE_SERVICE_ACCOUNT` = όλο το περιεχόμενο του Firebase service-account JSON ως μία τιμή.
-   - `QUIZ_ADMIN_UID` = το Firebase UID του λογαριασμού διαχειριστή, μόνο αν χρησιμοποιείς την οθόνη διαχείρισης προτάσεων.
-   - `ALLOWED_ORIGIN` = άφησέ το κενό αρχικά· τα API endpoints εξυπηρετούνται από το ίδιο domain.
-7. Πάτησε Deploy.
+1. Το Tailwind CDN runtime αφαιρέθηκε επειδή το CSS utility output ήταν ήδη ενσωματωμένο στο HTML. Παραμένουν τα ήδη χρησιμοποιούμενα classes χωρίς runtime compilation.
+2. CSS και JavaScript μεταφέρθηκαν σε εξωτερικά αρχεία που αποθηκεύονται στην cache.
+3. Τα μεγάλα JS φορτώνονται με `defer` και η σειρά εκτέλεσης διατηρείται.
+4. Τα CSS/JS, icons και social image έχουν versioned filenames και πολιτική immutable cache στο Vercel. Όταν αλλάξει περιεχόμενο σε αυτά τα αρχεία σε μελλοντική έκδοση, αύξησε το suffix `v1` σε `v2` και ενημέρωσε το HTML, το manifest και το `sw.js`.
+5. Το HTML και το Service Worker επανεπικυρώνονται ώστε να μη μένουν παλιές εκδόσεις μετά από deployment.
 
-## Πολύ σημαντικό για το Firebase
+## SEO
 
-- Μη στείλεις ποτέ το `FIREBASE_SERVICE_ACCOUNT` σε chat, screenshot ή GitHub.
-- Μην το βάλεις μέσα σε κανένα αρχείο του project.
-- Χρησιμοποίησε το ίδιο Firebase project `grafi-4ffd7`. Χρειάζεται ενεργό Anonymous Authentication και Firestore.
-- Οι κανόνες στο `firestore.rules` απαγορεύουν την άμεση πρόσβαση του browser στα προσωπικά δεδομένα μελέτης· η ανάγνωση και αποθήκευση γίνεται μόνο από τα πιστοποιημένα API με Firebase Admin.
-- Η προσωπική μελέτη αποθηκεύεται για ατομικούς και online αγώνες στον ανώνυμο Firebase λογαριασμό της συγκεκριμένης συσκευής/φυλλομετρητή. Οι τοπικοί αγώνες ομάδων στην ίδια συσκευή δεν αποδίδονται σε συγκεκριμένο παίκτη. Χωρίς σύνδεση με μόνιμο λογαριασμό, η μελέτη δεν μεταφέρεται αυτόματα σε άλλη συσκευή.
+Περιλαμβάνονται title/description, canonical URL, robots directives, Open Graph, Twitter card, JSON-LD `WebApplication`, `robots.txt`, `sitemap.xml` και social share image.
 
-## Έλεγχος πριν αλλάξεις το παλιό link
+**Σημαντικό:** το canonical URL, το `og:url`, το JSON-LD, το sitemap και το robots.txt χρησιμοποιούν το URL που έχει δοθεί ως σημερινό public deployment:
+`https://bible-quiz-vercel-h4bh0yue2-prikos1.vercel.app/`
+Αν το Vercel project διαθέτει σταθερό production alias ή αν συνδεθεί δικό σου domain, αντικατάστησε το URL σε `public/index.html`, `public/robots.txt` και `public/sitemap.xml` με το οριστικό domain πριν από τη δημοσίευση.
 
-Πρώτα άνοιξε το νέο URL του Vercel και έλεγξε:
+## PWA και offline συμπεριφορά
 
-1. Η αρχική σελίδα δείχνει 1.769 ερωτήσεις.
-2. Η ατομική άσκηση ξεκινά και ολοκληρώνεται.
-3. Το leaderboard φορτώνει και αποθηκεύει αποτέλεσμα.
-4. Δύο διαφορετικοί browsers μπορούν να δημιουργήσουν/μπουν στο ίδιο Online Δωμάτιο.
-5. Το παιχνίδι προχωρά μετά τις απαντήσεις όλων.
-6. Οι προτάσεις ερωτήσεων λειτουργούν για χρήστη και διαχειριστή.
-7. Ολοκλήρωσε έναν ατομικό αγώνα με τουλάχιστον ένα λάθος και έλεγξε ότι η «Προσωπική μου Μελέτη» εμφανίζει σωστή απάντηση, δική σου απάντηση, βιβλική παραπομπή και πρόταση κεφαλαίου.
-8. Κάνε ξεχωριστό online αγώνα από δεύτερο browser και έλεγξε ότι κάθε παίκτης βλέπει μόνο τη δική του μελέτη.
+- Το manifest έχει `name`, `short_name`, `start_url`, `scope`, `display`, theme/background colors και εικονίδια 192/512 px.
+- Το service worker κάνει precache το app shell και cache εικόνες όταν χρησιμοποιηθούν.
+- Η αρχική HTML σελίδα φορτώνει από network-first και πέφτει στην cached έκδοση όταν δεν υπάρχει σύνδεση.
+- Τα `/api/*` **δεν αποθηκεύονται ποτέ**. Έτσι δεν μπαίνουν σε cache online δωμάτια, leaderboard ή προσωπικά δεδομένα μελέτης.
+- Η εφαρμογή μπορεί να ανοίξει offline με cached αρχεία και ερωτήσεις. Λειτουργίες που χρειάζονται Firebase ή server API, όπως online multiplayer, leaderboard και συγχρονισμός προσωπικής μελέτης, εξακολουθούν να απαιτούν internet.
+- Σε Chrome/Edge εμφανίζεται native εγκατάσταση όταν πληρούνται οι προϋποθέσεις του browser. Σε iPhone/iPad το κουμπί εμφανίζει οδηγίες για Safari → Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας.
 
-Μόνο μετά από αυτές τις δοκιμές αποφάσισε αν θα αλλάξεις το παλιό domain. Το υπάρχον Netlify site και το παλιό GitHub repository δεν χρειάζεται να διαγραφούν.
+## Τοπικός έλεγχος
 
-## Σημείωση δωρεάν πακέτου
+Απαιτείται Node.js 20+.
 
-Το Vercel Hobby είναι δωρεάν για προσωπικά, μη εμπορικά projects, αλλά έχει όρια χρήσης. Η δωρεάν βαθμίδα αυτή τη στιγμή περιλαμβάνει έως 1.000.000 Function Invocations και 100 GB Fast Data Transfer ανά μήνα· όταν ξεπεραστούν τα όρια, ορισμένες λειτουργίες μπορεί να παγώσουν μέχρι να ανανεωθεί η περίοδος. Έλεγξε τους τρέχοντες όρους πριν το χρησιμοποιήσεις για εμπορική ή ευρείας κλίμακας χρήση.
+```bash
+npm install
+npm run check
+npm run dev
+```
+
+Άνοιξε το local URL από το `vercel dev`. Το Service Worker λειτουργεί σε HTTPS ή localhost.
+
+## Ρύθμιση Vercel
+
+- Framework Preset: `Other`
+- Root Directory: `./`
+- Output Directory: `public`
+- Build Command: κενό (δεν υπάρχει bundler)
+- Install Command: `npm install`
+- Διατήρησε τα υπάρχοντα Environment Variables Firebase (`FIREBASE_SERVICE_ACCOUNT`, και `QUIZ_ADMIN_UID` εάν χρησιμοποιείται).
+
+Το `vercel.json` προσθέτει μόνο cache headers για στατικά assets, manifest, HTML και Service Worker. Τα υπάρχοντα `api/`, `server/`, Firebase config και Firestore rules διατηρούνται.
+
+## Έλεγχος πριν το deployment
+
+1. `npm run check` περνάει χωρίς syntax errors.
+2. Το `/manifest.webmanifest` ανοίγει και δείχνει τα σωστά icons.
+3. Το `/sw.js` εγγράφεται χωρίς σφάλμα στο DevTools → Application → Service Workers.
+4. Στο DevTools → Application → Manifest εμφανίζονται σωστά όνομα, icons και display mode.
+5. Μετά το πρώτο online load, δοκίμασε reload σε Offline mode: το app shell πρέπει να ανοίξει.
+6. Επιβεβαίωσε ότι `/api/room`, `/api/leaderboard` και `/api/study` εξακολουθούν να κάνουν κανονικά network requests και δεν επιστρέφουν cached data.
+7. Δοκίμασε ατομικό παιχνίδι, καθημερινή πρόκληση, προσωπική μελέτη και Online Δωμάτιο σε δύο browsers.
+8. Έλεγξε το canonical URL: πρέπει να δείχνει στο σταθερό production domain, όχι σε preview deployment.
+
+## Ασφάλεια και υπάρχουσα λειτουργία
+
+Δεν τροποποιήθηκαν Firebase rules ή server-side handlers. Το service worker παραλείπει ρητά όλα τα `/api/*` requests και δεν κάνει cache requests με άλλη μέθοδο από GET. Η αναβάθμιση δεν πιστοποιεί από μόνη της τη βαθμολογία του πελάτη ούτε αλλάζει το authentication model· αυτά παραμένουν ξεχωριστό επόμενο τεχνικό στάδιο.
