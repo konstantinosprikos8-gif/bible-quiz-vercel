@@ -636,6 +636,11 @@
         },
 
         async startOnlineGameAsHost() {
+            // The host chooses the round type from Match Settings. Keep one Start button
+            // so classic and audio games share the same room-lobby workflow.
+            if (document.getElementById('online-game-type')?.value === 'audio') {
+                return this.startOnlineAudioGameAsHost();
+            }
             if (!this.online.isHost || this.online.status === 'playing') return;
             if (this.online.status === 'finished') {
                 await this.rematchOnlineRoom();

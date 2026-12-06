@@ -14,8 +14,9 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 const homeAudioCard = html.indexOf('onclick="app.startAudioQuiz()"');
 const homeOnlineCard = html.indexOf("onclick=\"app.selectMode('online')\"");
 assert.ok(homeAudioCard >= 0 && homeAudioCard < homeOnlineCard, 'The audio round must be the first visible game mode.');
-assert.ok(html.indexOf('id="online-audio-round-card"') < html.indexOf('id="online-players-list"'), 'The shared audio round must appear directly before the player list, near the room code.');
-assert.ok(html.includes('id="btn-online-audio-start"'), 'The online audio round control must be visible in the room.');
+assert.ok(!html.includes('id="online-audio-round-card"'), 'The audio round must not be a separate room-lobby card.');
+assert.ok(html.includes('id="online-game-type"') && html.includes('id="online-audio-team-mode-wrap"'), 'The host must select the audio round and team mode inside Match Settings.');
+assert.ok(html.includes('id="btn-online-match-start"'), 'Classic and audio modes must share the Match Settings start button.');
 assert.ok(html.includes('id="audio-quiz-audio"'), 'The audio player control must exist in the quiz view.');
 
 assert.ok(core.includes('this.cloudReadyPromise = (async () =>'), 'Firebase must be pre-warmed in the background.');
@@ -31,6 +32,6 @@ assert.ok(server.includes("if (payload.type === 'START_GAME')") && server.includ
 
 assert.ok(gameplay.includes("btn.hidden = true") && gameplay.includes("btn.style.setProperty('display', 'none', 'important')"), 'Classic 50:50 must actually remove two incorrect choices.');
 assert.ok(audio.includes('useAudioQuiz5050()') && audio.includes('button.hidden = true'), 'Audio 50:50 must actually remove two incorrect choices.');
-assert.ok(sw.includes('bible-quiz-shell-v17'), 'Service worker shell version must be bumped to refresh installed PWAs.');
+assert.ok(sw.includes('bible-quiz-shell-v18'), 'Service worker shell version must be bumped to refresh installed PWAs.');
 
 console.log('Online performance/UI checks passed: background auth, single-transaction start, visible audio round, and classic/audio 50:50 removal.');

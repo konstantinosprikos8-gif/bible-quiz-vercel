@@ -8,10 +8,12 @@ const gameplay = fs.readFileSync('public/assets/js/app/gameplay.v2.js', 'utf8');
 const bridge = fs.readFileSync('public/assets/js/firebase-bridge.v1.js', 'utf8');
 const server = fs.readFileSync('server/room.mjs', 'utf8');
 
-assert.ok(html.includes('id="btn-online-audio-start"'), 'The host-only online audio start button is missing.');
-assert.ok(html.includes('id="online-audio-team-mode"'), 'The host must be able to choose individual or team scoring.');
-assert.ok(html.includes('onclick="app.startOnlineAudioGameAsHost()"'), 'The online audio button must invoke the host start action.');
+assert.ok(html.includes('id="online-game-type"'), 'The host must choose classic quiz or audio round in Match Settings.');
+assert.ok(html.includes('id="online-audio-team-mode"'), 'The host must be able to choose individual or team scoring for the audio round.');
+assert.ok(html.includes('id="btn-online-match-start"') && html.includes('onclick="app.startOnlineGameAsHost()"'), 'A shared host start button must start the selected game type.');
+assert.ok(!html.includes('id="online-audio-round-card"'), 'The audio mode must not appear as a separate room-lobby card.');
 assert.ok(multiplayer.includes('async startOnlineAudioGameAsHost()'), 'The online host start method is missing.');
+assert.ok(multiplayer.includes("getElementById('online-game-type')?.value === 'audio'"), 'The common Match Start button must route to the audio round when selected.');
 assert.ok(multiplayer.includes('`audio:${question.id}`'), 'The host must publish shared, namespaced audio question IDs.');
 assert.ok(multiplayer.includes('this.shuffleArray(source).slice(0, 5)'), 'Each online audio round must randomly select exactly five of the fourteen recordings.');
 assert.ok(multiplayer.includes("index % 2 === 0 ? 'A' : 'B'"), 'The host must assign players evenly to two teams.');

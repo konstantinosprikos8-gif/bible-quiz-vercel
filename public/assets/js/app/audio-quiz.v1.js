@@ -30,43 +30,67 @@
 
     Object.assign(window.BibleQuizApp.prototype, {
         refreshOnlineAudioStartButton() {
-            const button = document.getElementById('btn-online-audio-start');
-            const help = document.getElementById('online-audio-round-help');
-            const title = document.getElementById('online-audio-round-title');
-            const modeSelect = document.getElementById('online-audio-team-mode');
-            const modeLabel = document.getElementById('online-audio-team-mode-label');
-            const modeNote = document.getElementById('online-audio-team-note');
-            if (!button) return;
+            const button = document.getElementById('btn-online-match-start');
+            const gameTypeSelect = document.getElementById('online-game-type');
+            const teamWrap = document.getElementById('online-audio-team-mode-wrap');
+            const teamSelect = document.getElementById('online-audio-team-mode');
+            const teamNote = document.getElementById('online-audio-team-note');
+            const classicSettings = document.getElementById('online-classic-settings');
+            const audioInfo = document.getElementById('online-audio-mode-info');
+            const audioInfoTitle = document.getElementById('online-audio-mode-info-title');
+            const audioInfoText = document.getElementById('online-audio-mode-info-text');
+            if (!button || !gameTypeSelect) return;
+
             const english = this.language === 'en';
             const host = !!this.online?.isHost;
             const playing = this.online?.status === 'playing';
+            const audioMode = gameTypeSelect.value === 'audio';
             const audioReady = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length === 14;
-            if (modeSelect) {
-                modeSelect.disabled = !host || playing || !audioReady;
-                if (!host && playing) modeSelect.value = this.online?.teamsEnabled ? 'teams' : 'individual';
-                const teamOption = modeSelect.querySelector('option[value="teams"]');
-                const individualOption = modeSelect.querySelector('option[value="individual"]');
+
+            gameTypeSelect.disabled = !host || playing;
+            if (teamSelect) {
+                teamSelect.disabled = !host || playing || !audioReady;
+                const teamOption = teamSelect.querySelector('option[value="teams"]');
+                const individualOption = teamSelect.querySelector('option[value="individual"]');
                 if (teamOption) teamOption.textContent = english ? '👥 Teams — 2 balanced teams' : '👥 Ομαδικά — 2 ισορροπημένες ομάδες';
                 if (individualOption) individualOption.textContent = english ? '🧍 Individual scoring' : '🧍 Ατομικά';
             }
-            if (title) title.textContent = english ? 'Audio Round — 5 random recordings from 14' : 'Ηχητικός Γύρος — 5 τυχαία από τα 14';
-            if (modeLabel) modeLabel.textContent = english ? 'Scoring mode' : 'Τρόπος βαθμολογίας';
-            if (modeNote) modeNote.textContent = modeSelect?.value === 'individual'
+
+            const gameTypeLabel = document.getElementById('online-game-type-label');
+            const teamModeLabel = document.getElementById('online-audio-team-mode-label');
+            const settingsTitle = document.getElementById('online-host-settings-title');
+            const modeOption = gameTypeSelect.querySelector('option[value="classic"]');
+            const audioOption = gameTypeSelect.querySelector('option[value="audio"]');
+            if (gameTypeLabel) gameTypeLabel.textContent = english ? 'Match type' : 'Τύπος Αγώνα';
+            if (teamModeLabel) teamModeLabel.textContent = english ? 'Scoring mode' : 'Τρόπος βαθμολογίας';
+            if (settingsTitle) settingsTitle.textContent = english ? 'Match Settings (Room Host)' : 'Ρυθμίσεις Αγώνα (Δημιουργός Δωματίου)';
+            if (modeOption) modeOption.textContent = english ? '📚 Classic Bible Quiz' : '📚 Κανονικό κουίζ';
+            if (audioOption) audioOption.textContent = english ? '🎧 Audio Round — 5 random from 14' : '🎧 Ηχητικός Γύρος — 5 τυχαία από τα 14';
+
+            classicSettings?.classList.toggle('hidden', audioMode);
+            teamWrap?.classList.toggle('hidden', !audioMode);
+            audioInfo?.classList.toggle('hidden', !audioMode);
+            if (audioInfoTitle) audioInfoTitle.textContent = english ? '🎧 Audio Round — 5 questions' : '🎧 Ηχητικός Γύρος — 5 ερωτήσεις';
+            if (audioInfoText) audioInfoText.textContent = !audioReady
+                ? (english ? 'The 14 audio recordings are unavailable in this app version. Refresh after updating.' : 'Οι 14 ηχογραφήσεις δεν είναι διαθέσιμες σε αυτή την έκδοση. Κάνε ανανέωση μετά την ενημέρωση.')
+                : (english ? 'Each match randomly selects 5 different recordings from the 14. The 25-second answer timer starts only after the recording finishes.' : 'Σε κάθε αγώνα κληρώνονται 5 διαφορετικά ηχητικά από τα 14. Ο χρόνος απάντησης (25″) ξεκινά μόλις τελειώσει η αναπαραγωγή.');
+            if (teamNote) teamNote.textContent = teamSelect?.value === 'individual'
                 ? (english ? 'Each player earns points individually.' : 'Κάθε παίκτης συγκεντρώνει ατομικούς πόντους.')
-                : (english ? 'Players are automatically and evenly split into Teams A and B. Each team total is the sum of its members’ points.' : 'Οι παίκτες μοιράζονται αυτόματα και ισόποσα στις Ομάδες Α και Β. Το σκορ κάθε ομάδας είναι το άθροισμα των πόντων των μελών της.');
-            button.disabled = !host || playing || !this.online?.roomCode || !audioReady;
-            button.textContent = !audioReady
-                ? (english ? '🎧 Audio files are still loading' : '🎧 Φορτώνονται ακόμη τα ηχητικά αρχεία')
-                : playing
-                ? (english ? '🎧 Audio round in progress' : '🎧 Ο ηχητικός γύρος βρίσκεται σε εξέλιξη')
-                : host
-                    ? (english ? '🎧 Start audio round for everyone — 5 questions' : '🎧 Έναρξη Ηχητικού Γύρου για Όλους — 5 ερωτήσεις')
-                    : (english ? '🎧 Waiting for the room host to start the audio round' : '🎧 Αναμονή να ξεκινήσει ο δημιουργός τον ηχητικό γύρο');
-            if (help) help.textContent = !audioReady
-                ? (english ? 'The 14 audio recordings are not available in this app version. Refresh the page after updating.' : 'Οι 14 ηχογραφήσεις δεν είναι διαθέσιμες σε αυτή την έκδοση. Κάνε ανανέωση μετά την ενημέρωση.')
-                : host
-                ? (english ? 'The host chooses individual or team scoring. Each match randomly selects 5 different recordings from the 14 available.' : 'Ο δημιουργός επιλέγει ατομική ή ομαδική βαθμολογία. Σε κάθε αγώνα επιλέγονται τυχαία 5 διαφορετικά ηχητικά από τα 14.')
-                : (english ? 'The host starts the shared five-question audio round. Everyone hears the same recordings and sees answer choices in their own language.' : 'Ο δημιουργός ξεκινά τον κοινό ηχητικό γύρο 5 ερωτήσεων. Όλοι ακούν τα ίδια ηχητικά και βλέπουν τις επιλογές στη γλώσσα τους.');
+                : (english ? 'Players are automatically and evenly split into Teams A and B. Each team total is the sum of its members’ points.' : 'Οι παίκτες μοιράζονται αυτόματα και ισόποσα στις Ομάδες Α και Β. Οι πόντοι των μελών προστίθενται στο σκορ της ομάδας.');
+
+            const canStart = host && !playing && !!this.online?.roomCode && (!audioMode || audioReady);
+            button.disabled = !canStart;
+            button.classList.toggle('bg-violet-600', audioMode);
+            button.classList.toggle('hover:bg-violet-700', audioMode);
+            button.classList.toggle('bg-emerald-600', !audioMode);
+            button.classList.toggle('hover:bg-emerald-700', !audioMode);
+            button.textContent = audioMode
+                ? (!audioReady
+                    ? (english ? '🎧 Audio files are unavailable — refresh the app' : '🎧 Δεν βρέθηκαν τα ηχητικά — κάνε ανανέωση')
+                    : playing
+                        ? (english ? '🎧 Audio round in progress' : '🎧 Ο ηχητικός γύρος βρίσκεται σε εξέλιξη')
+                        : (english ? '🎧 Start Audio Round for Everyone — 5 questions' : '🎧 Έναρξη Ηχητικού Γύρου για Όλους — 5 ερωτήσεις'))
+                : (english ? '🚀 Start Match for Everyone!' : '🚀 Έναρξη Αγώνα για Όλους!');
         },
 
         startAudioQuiz() {
