@@ -1,5 +1,5 @@
 // Βιβλικό Κουίζ — question bank and deterministic question generation.
-// Loaded as a classic script before app.v1.js so shared top-level bindings remain available.
+// Loaded as a classic deferred script before the app feature modules so shared top-level bindings remain available.
 
 // =====================================================================
         // 1. ΚΑΤΑΣΚΕΥΑΣΤΗΣ ΒΙΒΛΙΚΩΝ ΕΡΩΤΗΣΕΩΝ (JW.ORG / ΜΝΚ)

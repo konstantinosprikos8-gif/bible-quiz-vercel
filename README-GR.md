@@ -1,47 +1,68 @@
-# Βιβλικό Κουίζ — modular frontend, SEO και PWA
+# Βιβλικό Κουίζ — οργανωμένο frontend, SEO και PWA
 
-Έκδοση 1.2.1. Η αναβάθμιση διατηρεί τον υπάρχοντα κορμό του παιχνιδιού, τα Vercel API routes και το Firebase project. Δεν απαιτείται framework migration ή νέο build tool.
+**Έκδοση 1.3.0**. Το project παραμένει στατικό frontend με Vercel API routes και Firebase. Δεν απαιτείται μεταφορά σε framework ή νέο bundler.
 
-## Νέα οργάνωση αρχείων
+## Γρήγορη εικόνα δομής
 
-- `public/index.html`: μικρότερο HTML shell με metadata, προσβάσιμη κύρια επικεφαλίδα και συνδέσεις στα assets.
-- `public/assets/css/app.v1.css`: τα υπάρχοντα styles σε εξωτερικό, cacheable CSS.
-- `public/assets/js/question-bank.v2.js`: δημιουργία/δεδομένα βιβλικών ερωτήσεων.
-- `public/assets/js/app-helpers.v1.js`: ηχητικά εφέ, confetti και κοινόχρηστες browser helpers.
-- `public/assets/js/app.v1.js`: κύρια κλάση εφαρμογής και αλληλεπιδράσεις.
-- `public/assets/js/firebase-bridge.v1.js`: Firebase browser bridge.
-- `public/assets/js/pwa.v1.js`: κουμπί εγκατάστασης και εγγραφή Service Worker.
-- `public/manifest.webmanifest`, `public/sw.js`, `public/icons/`: PWA manifest, offline shell και εικονίδια.
-- `public/robots.txt`, `public/sitemap.xml`, metadata και JSON-LD: βασικό SEO και κοινωνική κοινοποίηση.
+- `public/index.html`: HTML δομή, περιεχόμενο και SEO metadata.
+- `public/assets/css/app.v2.css`: styles της εφαρμογής.
+- `public/assets/js/question-bank.v2.js`: βάση βιβλικών ερωτήσεων.
+- `public/assets/js/app-helpers.v1.js`: ήχος, confetti και κοινά browser helpers.
+- `public/assets/js/app/`: controller χωρισμένος σε modules ανά λειτουργία.
+- `public/assets/js/firebase-bridge*.js`: Firebase browser bridge.
+- `public/assets/js/pwa.v1.js`, `public/sw.js`, `public/manifest.webmanifest`: εγκατάσταση και offline λειτουργία PWA.
+- `api/` και `server/`: Vercel API routes και server-side λειτουργίες.
 
-Τα `question-bank.v2.js`, `app-helpers.v1.js` και `app.v1.js` φορτώνονται ως classic scripts με `defer`, με την ίδια σειρά, ώστε οι υπάρχουσες global bindings να παραμείνουν συμβατές.
+Για αναλυτικό χάρτη των modules, δες το [ARCHITECTURE-GR.md](./ARCHITECTURE-GR.md).
 
-## Βελτιώσεις ταχύτητας
+## Modules εφαρμογής
 
-1. Το Tailwind CDN runtime αφαιρέθηκε επειδή το CSS utility output ήταν ήδη ενσωματωμένο στο HTML. Παραμένουν τα ήδη χρησιμοποιούμενα classes χωρίς runtime compilation.
-2. CSS και JavaScript μεταφέρθηκαν σε εξωτερικά αρχεία που αποθηκεύονται στην cache.
-3. Τα μεγάλα JS φορτώνονται με `defer` και η σειρά εκτέλεσης διατηρείται.
-4. Τα CSS/JS, icons και social image έχουν versioned filenames και πολιτική immutable cache στο Vercel. Όταν αλλάξει περιεχόμενο σε αυτά τα αρχεία σε μελλοντική έκδοση, αύξησε το suffix `v1` σε `v2` και ενημέρωσε το HTML, το manifest και το `sw.js`.
-5. Το HTML και το Service Worker επανεπικυρώνονται ώστε να μη μένουν παλιές εκδόσεις μετά από deployment.
+| Αρχείο | Ευθύνη |
+|---|---|
+| `app/core.v2.js` | Κατάσταση, αποθήκευση, εκκίνηση και κοινά UI methods |
+| `app/home.v2.js` | Αρχική σελίδα, καθημερινή πρόκληση, επιτεύγματα |
+| `app/setup.v2.js` | Ρυθμίσεις παιχνιδιού, κατηγορίες, τοπικοί παίκτες |
+| `app/study.v2.js` | Προσωπική μελέτη και ιστορικό |
+| `app/gameplay.v2.js` | Ερωτήσεις, χρονόμετρο, απαντήσεις, σκορ και feedback |
+| `app/multiplayer.v2.js` | Online δωμάτια και συγχρονισμός παικτών |
+| `app/leaderboard.v2.js` | Παγκόσμια κατάταξη |
+| `app/community.v2.js` | Προτάσεις, αναφορές και διαχείριση ερωτήσεων |
+| `app/bootstrap.v2.js` | Δημιουργία του `window.app` αφού φορτωθούν τα modules |
 
-## SEO
+Τα παραπάνω είναι classic scripts με `defer`, σε καθορισμένη σειρά. Τα feature files επεκτείνουν το `BibleQuizApp.prototype`. Το `bootstrap.v2.js` εκτελείται τελευταίο.
 
-Περιλαμβάνονται title/description, canonical URL, robots directives, Open Graph, Twitter card, JSON-LD `WebApplication`, `robots.txt`, `sitemap.xml` και social share image.
+## Γιατί το HTML παραμένει στο index.html
 
-**Σημαντικό:** το canonical URL, το `og:url`, το JSON-LD, το sitemap και το robots.txt χρησιμοποιούν το URL που έχει δοθεί ως σημερινό public deployment:
-`https://bible-quiz-vercel-h4bh0yue2-prikos1.vercel.app/`
-Αν το Vercel project διαθέτει σταθερό production alias ή αν συνδεθεί δικό σου domain, αντικατάστησε το URL σε `public/index.html`, `public/robots.txt` και `public/sitemap.xml` με το οριστικό domain πριν από τη δημοσίευση.
+Το `index.html` κρατά τη δομή της σελίδας, το βασικό περιεχόμενο και τα SEO metadata ώστε το κύριο περιεχόμενο να υπάρχει από την αρχική φόρτωση. Δεν περιέχει πλέον τον controller της εφαρμογής ή τη βάση ερωτήσεων. Η λογική βρίσκεται σε εξωτερικά αρχεία JavaScript και το CSS σε εξωτερικό αρχείο.
 
-## PWA και offline συμπεριφορά
+## Βελτιώσεις φόρτωσης
 
-- Το manifest έχει `name`, `short_name`, `start_url`, `scope`, `display`, theme/background colors και εικονίδια 192/512 px.
-- Το service worker κάνει precache το app shell και cache εικόνες όταν χρησιμοποιηθούν.
-- Η αρχική HTML σελίδα φορτώνει από network-first και πέφτει στην cached έκδοση όταν δεν υπάρχει σύνδεση.
-- Τα `/api/*` **δεν αποθηκεύονται ποτέ**. Έτσι δεν μπαίνουν σε cache online δωμάτια, leaderboard ή προσωπικά δεδομένα μελέτης.
-- Η εφαρμογή μπορεί να ανοίξει offline με cached αρχεία και ερωτήσεις. Λειτουργίες που χρειάζονται Firebase ή server API, όπως online multiplayer, leaderboard και συγχρονισμός προσωπικής μελέτης, εξακολουθούν να απαιτούν internet.
-- Σε Chrome/Edge εμφανίζεται native εγκατάσταση όταν πληρούνται οι προϋποθέσεις του browser. Σε iPhone/iPad το κουμπί εμφανίζει οδηγίες για Safari → Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας.
+1. Το Tailwind CDN runtime έχει αφαιρεθεί· τα styles εξυπηρετούνται από το εξωτερικό `app.v2.css`.
+2. Η βάση ερωτήσεων και η επιχειρησιακή λογική φορτώνονται από ξεχωριστά αρχεία με `defer`.
+3. Τα versioned CSS/JS/εικονίδια εξυπηρετούνται με cache headers από το Vercel.
+4. Το Service Worker χρησιμοποιεί νέο cache name (`bible-quiz-shell-v6`) και προφορτώνει όλα τα νέα app modules.
+5. Το `/api/*` παραλείπεται από την cache, ώστε online δωμάτια, leaderboard και προσωπική μελέτη να μην αποθηκεύονται ως στατικά δεδομένα.
 
-## Τοπικός έλεγχος
+Ο διαχωρισμός βελτιώνει κυρίως τη συντήρηση και επιτρέπει στο browser να αποθηκεύει κάθε module ξεχωριστά. Δεν σημαίνει ότι τα modules φορτώνονται τεμπέλικα: όλα τα βασικά modules φορτώνονται στην αρχική επίσκεψη.
+
+## SEO και δημόσια διεύθυνση
+
+Περιλαμβάνονται title/description, canonical URL, robots directives, Open Graph, Twitter Cards, JSON-LD `WebApplication`, `robots.txt`, `sitemap.xml` και social share image.
+
+Το canonical URL και τα σχετικά metadata δείχνουν στο σταθερό project URL:
+`https://bible-quiz-vercel.vercel.app/`
+
+Αν συνδεθεί διαφορετικό δικό σου domain, πρέπει να ενημερωθούν μαζί το `public/index.html`, `public/robots.txt` και `public/sitemap.xml`.
+
+## PWA και offline
+
+- Το manifest έχει όνομα, `start_url`, `scope`, `display`, theme/background colors και εικονίδια.
+- Το service worker κάνει precache το app shell και αποθηκεύει εικόνες όταν χρησιμοποιηθούν.
+- Η αρχική HTML σελίδα φορτώνει network-first και χρησιμοποιεί cached έκδοση όταν δεν υπάρχει σύνδεση.
+- Όλα τα `/api/*` εξαιρούνται από την cache.
+- Το app shell και οι αποθηκευμένες ερωτήσεις μπορούν να ανοίξουν offline. Multiplayer, leaderboard και συγχρονισμός Firebase χρειάζονται Internet.
+
+## Τοπικοί έλεγχοι
 
 Απαιτείται Node.js 20+.
 
@@ -51,30 +72,19 @@ npm run check
 npm run dev
 ```
 
-Άνοιξε το local URL από το `vercel dev`. Το Service Worker λειτουργεί σε HTTPS ή localhost.
+Το `npm run check` εκτελεί `node --check` σε όλα τα JavaScript αρχεία, μαζί με κάθε app module και το service worker.
 
 ## Ρύθμιση Vercel
 
 - Framework Preset: `Other`
 - Root Directory: `./`
 - Output Directory: `public`
-- Build Command: κενό (δεν υπάρχει bundler)
+- Build Command: κενό
 - Install Command: `npm install`
-- Διατήρησε τα υπάρχοντα Environment Variables Firebase (`FIREBASE_SERVICE_ACCOUNT`, και `QUIZ_ADMIN_UID` εάν χρησιμοποιείται).
+- Διατήρησε τα υπάρχοντα Environment Variables Firebase (`FIREBASE_SERVICE_ACCOUNT` και `QUIZ_ADMIN_UID`, εφόσον χρησιμοποιείται).
 
-Το `vercel.json` προσθέτει μόνο cache headers για στατικά assets, manifest, HTML και Service Worker. Τα υπάρχοντα `api/`, `server/`, Firebase config και Firestore rules διατηρούνται.
-
-## Έλεγχος πριν το deployment
-
-1. `npm run check` περνάει χωρίς syntax errors.
-2. Το `/manifest.webmanifest` ανοίγει και δείχνει τα σωστά icons.
-3. Το `/sw.js` εγγράφεται χωρίς σφάλμα στο DevTools → Application → Service Workers.
-4. Στο DevTools → Application → Manifest εμφανίζονται σωστά όνομα, icons και display mode.
-5. Μετά το πρώτο online load, δοκίμασε reload σε Offline mode: το app shell πρέπει να ανοίξει.
-6. Επιβεβαίωσε ότι `/api/room`, `/api/leaderboard` και `/api/study` εξακολουθούν να κάνουν κανονικά network requests και δεν επιστρέφουν cached data.
-7. Δοκίμασε ατομικό παιχνίδι, καθημερινή πρόκληση, προσωπική μελέτη και Online Δωμάτιο σε δύο browsers.
-8. Έλεγξε το canonical URL: πρέπει να δείχνει στο σταθερό production domain, όχι σε preview deployment.
+Το `vercel.json` διατηρεί τα υπάρχοντα API routes και εφαρμόζει cache headers για στατικά assets, HTML και Service Worker.
 
 ## Ασφάλεια και υπάρχουσα λειτουργία
 
-Δεν τροποποιήθηκαν Firebase rules ή server-side handlers. Το service worker παραλείπει ρητά όλα τα `/api/*` requests και δεν κάνει cache requests με άλλη μέθοδο από GET. Η αναβάθμιση δεν πιστοποιεί από μόνη της τη βαθμολογία του πελάτη ούτε αλλάζει το authentication model· αυτά παραμένουν ξεχωριστό επόμενο τεχνικό στάδιο.
+Η αναδιοργάνωση δεν τροποποιεί Firebase rules, authentication ή server-side handlers. Δεν αλλάζει τη βαθμολόγηση, το περιεχόμενο των ερωτήσεων ή τις υπάρχουσες ροές multiplayer και προσωπικής μελέτης.

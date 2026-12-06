@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-quiz-shell-v5';
+const CACHE_NAME = 'bible-quiz-shell-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -10,7 +10,15 @@ const APP_SHELL = [
   '/assets/js/firebase-bridge.v1.js',
   '/assets/js/question-bank.v2.js',
   '/assets/js/app-helpers.v1.js',
-  '/assets/js/app.v2.js',
+  '/assets/js/app/core.v2.js',
+  '/assets/js/app/home.v2.js',
+  '/assets/js/app/setup.v2.js',
+  '/assets/js/app/study.v2.js',
+  '/assets/js/app/gameplay.v2.js',
+  '/assets/js/app/multiplayer.v2.js',
+  '/assets/js/app/leaderboard.v2.js',
+  '/assets/js/app/community.v2.js',
+  '/assets/js/app/bootstrap.v2.js',
   '/assets/js/pwa.v1.js',
   '/icons/icon-192.v2.png',
   '/icons/icon-512.v2.png',

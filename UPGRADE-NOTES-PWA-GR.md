@@ -1,20 +1,20 @@
 # Βιβλικό Κουίζ — modular frontend, SEO και PWA
 
-Έκδοση 1.2.1. Η αναβάθμιση διατηρεί τον υπάρχοντα κορμό του παιχνιδιού, τα Vercel API routes και το Firebase project. Δεν απαιτείται framework migration ή νέο build tool.
+Αρχική αναβάθμιση PWA, ενσωματωμένη πλέον στη νεότερη έκδοση 1.3.0. Η αναβάθμιση διατηρεί τον υπάρχοντα κορμό του παιχνιδιού, τα Vercel API routes και το Firebase project. Δεν απαιτείται framework migration ή νέο build tool.
 
 ## Νέα οργάνωση αρχείων
 
 - `public/index.html`: μικρότερο HTML shell με metadata, προσβάσιμη κύρια επικεφαλίδα και συνδέσεις στα assets.
-- `public/assets/css/app.v1.css`: τα υπάρχοντα styles σε εξωτερικό, cacheable CSS.
+- `public/assets/css/app.v2.css`: τα υπάρχοντα styles σε εξωτερικό, cacheable CSS.
 - `public/assets/js/question-bank.v2.js`: δημιουργία/δεδομένα βιβλικών ερωτήσεων.
 - `public/assets/js/app-helpers.v1.js`: ηχητικά εφέ, confetti και κοινόχρηστες browser helpers.
-- `public/assets/js/app.v1.js`: κύρια κλάση εφαρμογής και αλληλεπιδράσεις.
+- `public/assets/js/app/`: κύρια κλάση εφαρμογής και αλληλεπιδράσεις.
 - `public/assets/js/firebase-bridge.v1.js`: Firebase browser bridge.
 - `public/assets/js/pwa.v1.js`: κουμπί εγκατάστασης και εγγραφή Service Worker.
 - `public/manifest.webmanifest`, `public/sw.js`, `public/icons/`: PWA manifest, offline shell και εικονίδια.
 - `public/robots.txt`, `public/sitemap.xml`, metadata και JSON-LD: βασικό SEO και κοινωνική κοινοποίηση.
 
-Τα `question-bank.v2.js`, `app-helpers.v1.js` και `app.v1.js` φορτώνονται ως classic scripts με `defer`, με την ίδια σειρά, ώστε οι υπάρχουσες global bindings να παραμείνουν συμβατές.
+Τα `question-bank.v2.js`, `app-helpers.v1.js` και `app/*.v2.js` φορτώνονται ως classic scripts με `defer`, με την ίδια σειρά, ώστε οι υπάρχουσες global bindings να παραμείνουν συμβατές.
 
 ## Βελτιώσεις ταχύτητας
 
@@ -29,7 +29,7 @@
 Περιλαμβάνονται title/description, canonical URL, robots directives, Open Graph, Twitter card, JSON-LD `WebApplication`, `robots.txt`, `sitemap.xml` και social share image.
 
 **Σημαντικό:** το canonical URL, το `og:url`, το JSON-LD, το sitemap και το robots.txt χρησιμοποιούν το URL που έχει δοθεί ως σημερινό public deployment:
-`https://bible-quiz-vercel-h4bh0yue2-prikos1.vercel.app/`
+`https://bible-quiz-vercel.vercel.app/`
 Αν το Vercel project διαθέτει σταθερό production alias ή αν συνδεθεί δικό σου domain, αντικατάστησε το URL σε `public/index.html`, `public/robots.txt` και `public/sitemap.xml` με το οριστικό domain πριν από τη δημοσίευση.
 
 ## PWA και offline συμπεριφορά
