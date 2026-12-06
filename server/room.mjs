@@ -4,7 +4,7 @@ const CODE = /^\d{4}$/;
 const MAX_PLAYERS = 50;
 const PLAYER_STALE_AFTER_MS = 120_000;
 const MAX_QUESTIONS = 2000;
-// Heartbeats are sent every 8 seconds; after 60 seconds without one,
+// Heartbeats are sent every 20 seconds; after 60 seconds without one,
 // a roster entry is treated as disconnected for the answer barrier.
 const PLAYER_ACTIVE_WINDOW_MS = 60_000;
 const allowedEvents = new Set(['JOIN_REQUEST', 'PLAYER_ANSWERED', 'NEXT_QUESTION', 'START_GAME', 'FINISH_GAME']);
@@ -324,6 +324,43 @@ export async function handler(event) {
 
         const roomUpdate = { updatedAt: FieldValue.serverTimestamp() };
         const currentIdx = Math.max(0, Number(freshRoom.currentQuestionIdx) || 0);
+
+        // Starting a match commits the room state and START_GAME event together.
+        // This replaces the old two-request sequence (writeRoom + publishRoomEvent)
+        // and prevents guests from seeing an event without its retained room state.
+        if (payload.type === 'START_GAME') {
+          if (freshRoom.status !== 'lobby') {
+            const e = new Error('Το δωμάτιο δεν βρίσκεται σε κατάσταση αναμονής.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const questionIds = Array.isArray(payload.questionIds)
+            ? payload.questionIds.slice(0, MAX_QUESTIONS).map(value => String(value).slice(0, 100))
+            : [];
+          if (!questionIds.length) {
+            const e = new Error('Δεν βρέθηκαν ερωτήσεις για την έναρξη του αγώνα.');
+            e.statusCode = 400;
+            throw e;
+          }
+          const allowedCategories = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή', 'Βιβλικά Εδάφια & Αναφορές'];
+          roomUpdate.status = 'playing';
+          roomUpdate.gameType = payload.gameType === 'audio' ? 'audio' : 'classic';
+          roomUpdate.questionIds = questionIds;
+          roomUpdate.currentQuestionIdx = 0;
+          roomUpdate.timeLimit = Math.max(5, Math.min(120, Number(payload.timeLimit) || 25));
+          roomUpdate.difficulty = ['all', 'easy', 'medium', 'hard'].includes(payload.difficulty) ? payload.difficulty : 'all';
+          roomUpdate.category = allowedCategories.includes(payload.category) ? payload.category : 'all';
+          roomUpdate.round = Math.max(1, Math.min(1000000, Number(freshRoom.round) || 1));
+          roomUpdate.countdownUntil = Number.isFinite(Number(payload.countdownUntil))
+            ? Math.max(0, Math.min(Date.now() + 15000, Number(payload.countdownUntil)))
+            : 0;
+          for (const uid of Object.keys(freshRoom.players || {})) {
+            roomUpdate[`players.${uid}.score`] = 0;
+            roomUpdate[`players.${uid}.streak`] = 0;
+            roomUpdate[`players.${uid}.correct`] = 0;
+            roomUpdate[`players.${uid}.answeredQIdx`] = -1;
+          }
+        }
 
         // Record a player's answer, answer index, score and heartbeat in the same
         // transaction as the event. This is the source of truth for the answer barrier.

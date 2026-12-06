@@ -31,10 +31,25 @@
     Object.assign(window.BibleQuizApp.prototype, {
         refreshOnlineAudioStartButton() {
             const button = document.getElementById('btn-online-audio-start');
+            const help = document.getElementById('online-audio-round-help');
             if (!button) return;
-            button.textContent = this.language === 'en'
-                ? '🎧 Start audio round for everyone (14 questions)'
-                : '🎧 Έναρξη Ηχητικού Γύρου για Όλους (14 ερωτήσεις)';
+            const english = this.language === 'en';
+            const host = !!this.online?.isHost;
+            const playing = this.online?.status === 'playing';
+            const audioReady = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length === 14;
+            button.disabled = !host || playing || !this.online?.roomCode || !audioReady;
+            button.textContent = !audioReady
+                ? (english ? '🎧 Audio files are still loading' : '🎧 Φορτώνονται ακόμη τα ηχητικά αρχεία')
+                : playing
+                ? (english ? '🎧 Audio round in progress' : '🎧 Ο ηχητικός γύρος βρίσκεται σε εξέλιξη')
+                : host
+                    ? (english ? '🎧 Start audio round for everyone (14 recordings)' : '🎧 Έναρξη Ηχητικού Γύρου για Όλους (14 ηχογραφήσεις)')
+                    : (english ? '🎧 Waiting for the room host to start the audio round' : '🎧 Αναμονή να ξεκινήσει ο δημιουργός τον ηχητικό γύρο');
+            if (help) help.textContent = !audioReady
+                ? (english ? 'The 14 audio recordings are not available in this app version. Refresh the page after updating.' : 'Οι 14 ηχογραφήσεις δεν είναι διαθέσιμες σε αυτή την έκδοση. Κάνε ανανέωση μετά την ενημέρωση.')
+                : host
+                ? (english ? 'Start the shared 14-recording round. Each player hears the same clue and sees answer choices in their own language.' : 'Ξεκίνα τον κοινό γύρο με 14 ηχογραφήσεις. Όλοι ακούν το ίδιο στοιχείο και βλέπουν τις επιλογές στη γλώσσα τους.')
+                : (english ? 'The room host starts the shared audio round. You will see the same recording and answer choices in your selected language.' : 'Ο δημιουργός του δωματίου ξεκινά τον κοινό ηχητικό γύρο. Θα δεις την ίδια ηχογράφηση και επιλογές στη γλώσσα σου.');
         },
 
         startAudioQuiz() {
@@ -65,7 +80,8 @@
                 finished: false,
                 options: [],
                 lastAnswerCorrect: false,
-                selectedOptionIndex: null
+                selectedOptionIndex: null,
+                fiftyUsed: false
             };
             this.showView('audio-quiz');
             this.renderAudioQuizQuestion();
@@ -124,7 +140,8 @@
                 finished: false,
                 options: [],
                 lastAnswerCorrect: false,
-                selectedOptionIndex: null
+                selectedOptionIndex: null,
+                fiftyUsed: false
             };
             this.showView('audio-quiz', { keepScroll: !!options.restore });
             this.renderAudioQuizQuestion();
@@ -148,6 +165,7 @@
             const audio = document.getElementById('audio-quiz-audio');
             if (audio) {
                 audio.pause();
+                audio.preload = 'auto';
                 audio.onended = null;
                 audio.onerror = null;
                 audio.removeAttribute('src');
@@ -265,6 +283,11 @@
                 ? 'The recordings are in Greek, even when the menus and answer choices are in English.'
                 : 'Οι ηχογραφήσεις είναι στα Ελληνικά.');
             setText('audio-quiz-options-title', english ? 'Choose your answer' : 'Διάλεξε την απάντηση');
+            const fiftyButton = document.getElementById('audio-quiz-5050');
+            if (fiftyButton) {
+                fiftyButton.textContent = english ? '✂️ 50:50' : '✂️ 50:50';
+                fiftyButton.disabled = !state.timerStarted || state.answered || state.timedOut || !!state.fiftyUsed;
+            }
             setText('audio-quiz-repeat', english ? '↻ Replay audio' : '↻ Επανάληψη ηχητικού');
             setText('audio-quiz-skip-audio', english ? 'Audio unavailable? Start timer' : 'Δεν ακούγεται; Ξεκίνα τον χρόνο');
             setText('audio-quiz-next', state.index === state.questions.length - 1
@@ -348,6 +371,28 @@
             }
         },
 
+        useAudioQuiz5050() {
+            const state = this.audioQuizState;
+            if (!state || !state.timerStarted || state.answered || state.timedOut || state.fiftyUsed) return;
+            const correctIndex = state.options.findIndex(option => option.correct);
+            const wrongIndices = state.options.map((_, index) => index).filter(index => index !== correctIndex);
+            if (correctIndex < 0 || wrongIndices.length < 2) {
+                this.showToast?.(this.language === 'en' ? '50:50 is unavailable for this clue.' : 'Το 50:50 δεν είναι διαθέσιμο σε αυτό το στοιχείο.', 'warning');
+                return;
+            }
+            const hidden = shuffled(wrongIndices).slice(0, 2);
+            state.fiftyUsed = true;
+            hidden.forEach(index => {
+                const button = document.querySelector(`#audio-quiz-options button[data-option-index="${index}"]`);
+                if (button) { button.hidden = true; button.classList.add('hidden'); button.style.setProperty('display', 'none', 'important'); button.setAttribute('aria-hidden', 'true'); }
+            });
+            const control = document.getElementById('audio-quiz-5050');
+            if (control) control.disabled = true;
+            this.showToast?.(this.language === 'en'
+                ? '✂️ 50:50: Two incorrect answers were removed!'
+                : '✂️ 50:50: Αφαιρέθηκαν 2 λανθασμένες απαντήσεις!', 'info');
+        },
+
         onAudioQuizAudioEnded() {
             const state = this.audioQuizState;
             if (!state || state.answered || state.timerStarted) return;
@@ -394,6 +439,8 @@
             if (optionIndex !== null && (!Number.isInteger(optionIndex) || !state.options[optionIndex])) return;
 
             this.stopAudioQuizTimer();
+            const fiftyButton = document.getElementById('audio-quiz-5050');
+            if (fiftyButton) fiftyButton.disabled = true;
             state.answered = optionIndex !== null;
             state.timedOut = optionIndex === null;
             state.selectedOptionIndex = optionIndex;

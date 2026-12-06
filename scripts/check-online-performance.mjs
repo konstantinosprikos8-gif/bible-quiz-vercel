@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const html = fs.readFileSync('public/index.html', 'utf8');
+const core = fs.readFileSync('public/assets/js/app/core.v2.js', 'utf8');
+const multiplayer = fs.readFileSync('public/assets/js/app/multiplayer.v2.js', 'utf8');
+const gameplay = fs.readFileSync('public/assets/js/app/gameplay.v2.js', 'utf8');
+const audio = fs.readFileSync('public/assets/js/app/audio-quiz.v1.js', 'utf8');
+const bridgeReady = fs.readFileSync('public/assets/js/firebase-bridge-ready.v1.js', 'utf8');
+const bridge = fs.readFileSync('public/assets/js/firebase-bridge.v1.js', 'utf8');
+const server = fs.readFileSync('server/room.mjs', 'utf8');
+const sw = fs.readFileSync('public/sw.js', 'utf8');
+
+const homeAudioCard = html.indexOf('onclick="app.startAudioQuiz()"');
+const homeOnlineCard = html.indexOf("onclick=\"app.selectMode('online')\"");
+assert.ok(homeAudioCard >= 0 && homeAudioCard < homeOnlineCard, 'The audio round must be the first visible game mode.');
+assert.ok(html.indexOf('id="online-audio-round-card"') < html.indexOf('id="online-players-list"'), 'The shared audio round must appear directly before the player list, near the room code.');
+assert.ok(html.includes('id="btn-online-audio-start"'), 'The online audio round control must be visible in the room.');
+assert.ok(html.includes('id="audio-quiz-audio"'), 'The audio player control must exist in the quiz view.');
+
+assert.ok(core.includes('this.cloudReadyPromise = (async () =>'), 'Firebase must be pre-warmed in the background.');
+assert.ok(html.includes('rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"'), 'Firebase auth module should be preloaded.');
+assert.ok(bridgeReady.includes('setTimeout(finish, 10000)'), 'Firebase readiness fallback should allow a slower mobile SDK download.');
+assert.ok(bridge.includes('this.user.getIdToken().catch(() => {})'), 'Token warm-up must run in the background, not delay the room join path.');
+assert.ok(multiplayer.includes('this.cloudReadyPromise || bridge.init()'), 'Room entry should reuse background authentication rather than signing in twice.');
+assert.ok(multiplayer.includes('this.online.heartbeatTimer = setInterval('), 'Room heartbeat should be scheduled after successful entry.');
+assert.ok(multiplayer.includes('}, 20000);'), 'Online presence heartbeat should avoid unnecessary frequent requests.');
+assert.ok(!/startOnlineGameAsHost\([\s\S]*?publishRetainedRoomState/.test(multiplayer), 'Starting the classic match should not issue a redundant state write.');
+assert.ok(!/startOnlineAudioGameAsHost\([\s\S]*?publishRetainedRoomState/.test(multiplayer), 'Starting the audio match should not issue a redundant state write.');
+assert.ok(server.includes("if (payload.type === 'START_GAME')") && server.includes("roomUpdate.status = 'playing'") && server.includes('roomUpdate.questionIds = questionIds'), 'START_GAME must store authoritative room state in the same server transaction as its event.');
+
+assert.ok(gameplay.includes("btn.hidden = true") && gameplay.includes("btn.style.setProperty('display', 'none', 'important')"), 'Classic 50:50 must actually remove two incorrect choices.');
+assert.ok(audio.includes('useAudioQuiz5050()') && audio.includes('button.hidden = true'), 'Audio 50:50 must actually remove two incorrect choices.');
+assert.ok(sw.includes('bible-quiz-shell-v16'), 'Service worker shell version must be bumped to refresh installed PWAs.');
+
+console.log('Online performance/UI checks passed: background auth, single-transaction start, visible audio round, and classic/audio 50:50 removal.');

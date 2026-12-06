@@ -151,19 +151,49 @@
             const originalLabels = actionButtons.map(btn => btn.innerHTML);
             actionButtons.forEach(btn => { btn.disabled = true; btn.classList.add('opacity-60'); btn.innerHTML = '⏳ Σύνδεση…'; });
             try {
-                // The page can be interactive before Firebase anonymous sign-in finishes.
-                // Wait for the bridge and share a single initialization request.
-                try { await window.__JW_CLOUD_BRIDGE_READY__; } catch (_) {}
+                // Firebase is pre-warmed in the background on page load. Wait for the
+                // actual bridge event (not only the short fallback promise), then reuse
+                // the same auth promise so a player never starts a duplicate sign-in.
+                if (!window.__JW_CLOUD_BRIDGE__) {
+                    await new Promise(resolve => {
+                        let settled = false;
+                        const done = () => {
+                            if (settled) return;
+                            settled = true;
+                            window.removeEventListener('jw-cloud-bridge-ready', done);
+                            resolve();
+                        };
+                        window.addEventListener('jw-cloud-bridge-ready', done, { once: true });
+                        window.setTimeout(done, 10000);
+                    });
+                }
                 const bridge = window.__JW_CLOUD_BRIDGE__;
-                if (!bridge) throw new Error('Η σύνδεση online δεν είναι ακόμη έτοιμη. Δοκίμασε ξανά σε λίγα δευτερόλεπτα.');
-                if (!bridge.enabled) await bridge.init();
-                if (!bridge.enabled) throw new Error('Δεν ολοκληρώθηκε η σύνδεση Firebase. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
+                if (!bridge) throw new Error('Δεν φορτώθηκε η υπηρεσία Online. Κάνε ανανέωση της σελίδας και δοκίμασε ξανά.');
+                const withTimeout = (promise, ms, message) => new Promise((resolve, reject) => {
+                    const timer = window.setTimeout(() => reject(new Error(message)), ms);
+                    Promise.resolve(promise).then(value => { window.clearTimeout(timer); resolve(value); }, error => { window.clearTimeout(timer); reject(error); });
+                });
+                let cloudReady = bridge.enabled;
+                if (!cloudReady) {
+                    try {
+                        cloudReady = await withTimeout(
+                            this.cloudReadyPromise || bridge.init(),
+                            12000,
+                            'Η σύνδεση Online καθυστέρησε. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.'
+                        );
+                    } catch (error) {
+                        if (!bridge.enabled) throw error;
+                        cloudReady = true;
+                    }
+                }
+                if (!cloudReady || !bridge.enabled) throw new Error('Δεν ολοκληρώθηκε η σύνδεση Firebase. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
         
                 this.cleanupOnlineConnections();
                 this.online.roomCode = roomCode;
                 this.online.isHost = !!isHost;
                 this.online.status = 'lobby';
                 this.online.gameType = 'classic';
+                this.refreshOnlineAudioStartButton?.();
                 this.online.round = Math.max(1, this.online.round || 1);
                 this.online.startedMatchKey = null;
                 this.online.failedMatchKey = null;
@@ -200,6 +230,7 @@
                 document.getElementById('online-guest-waiting')?.classList.toggle('hidden', this.online.isHost);
         
                 this.renderOnlinePlayersList();
+                this.refreshOnlineAudioStartButton?.();
                 this.connectMultiCloudRoom(roomCode);
                 this.persistAppState();
             } catch (error) {
@@ -225,23 +256,34 @@
             const brokersText = document.getElementById('online-active-brokers-text');
             if (badge) {
                 badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold';
-                badge.textContent = '🟡 Σύνδεση με Firebase...';
+                badge.textContent = this.language === 'en' ? '🟡 Connecting live room…' : '🟡 Σύνδεση με Firebase…';
             }
             if (!window.__JW_CLOUD_BRIDGE__?.enabled) {
-                if (badge) badge.textContent = '🔴 Απαιτείται Firebase';
+                if (badge) badge.textContent = this.language === 'en' ? '🔴 Firebase is unavailable' : '🔴 Απαιτείται Firebase';
                 return;
             }
-            this.online.fbUnsubRoom = window.__JW_CLOUD_BRIDGE__.subscribeRoom(roomCode, data => this.handleIncomingRoomPayload(data));
+            this.online.fbUnsubRoom = window.__JW_CLOUD_BRIDGE__.subscribeRoom(
+                roomCode,
+                data => this.handleIncomingRoomPayload(data),
+                status => {
+                    if (!badge) return;
+                    if (status === 'connected') {
+                        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold';
+                        badge.textContent = this.language === 'en' ? '🟢 Live connected' : '🟢 Συνδεδεμένο Live';
+                        if (brokersText) brokersText.textContent = this.language === 'en' ? 'Room code (Firebase Live):' : 'Κωδικός Δωματίου (Firebase Live):';
+                    } else if (status === 'error' || status === 'missing') {
+                        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold';
+                        badge.textContent = this.language === 'en' ? '🔴 Live connection problem' : '🔴 Πρόβλημα ζωντανής σύνδεσης';
+                    }
+                }
+            );
             this.online.activeBrokersCount = 1;
-            if (badge) {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold';
-                badge.textContent = '🟢 Συνδεδεμένο Live';
-            }
-            if (brokersText) brokersText.textContent = 'Κωδικός Δωματίου (Firebase Live):';
-            this.forceSyncOnlinePresence();
+            // joinRoom already writes the player's presence (and creates the room
+            // for the host). Avoid two immediate Firestore transactions here.
             this.online.heartbeatTimer = setInterval(() => {
-                if (this.online.roomCode) this.publishMyRetainedPresence();
-            }, 8000);
+                if (this.online.roomCode) this.publishMyRetainedPresence()?.catch?.(error => console.warn('Presence heartbeat:', error));
+            }, 20000);
+            this.refreshOnlineAudioStartButton?.();
         },
 
         forceSyncOnlinePresence() {
@@ -335,6 +377,7 @@
                 const incomingRound = Number(msg.round) || 1;
                 const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
                 this.online.gameType = incomingGameType;
+                this.refreshOnlineAudioStartButton?.();
                 const isNewRound = incomingRound > (Number(this.online.round) || 1);
                 if (isNewRound) {
                     this.hideOnlineCountdown();
@@ -377,6 +420,7 @@
                 const stateIdx = Number.isInteger(msg.currentQuestionIdx) ? msg.currentQuestionIdx : 0;
                 if (msg.status === 'playing' && Array.isArray(msg.questionIds) && msg.questionIds.length > 0) {
                     this.online.status = 'playing';
+                    this.refreshOnlineAudioStartButton?.();
                     this.online.countdownUntil = Number(msg.countdownUntil) || 0;
                     if (this.online.isRestoring) {
                         const savedIdx = Number(this._restoredSession?.currentQuestionIdx);
@@ -409,6 +453,7 @@
                     this.maybeAdvanceOnlineQuestion();
                 } else if (msg.status === 'finished') {
                     this.online.status = 'finished';
+                    this.refreshOnlineAudioStartButton?.();
                     this.hideOnlineCountdown();
                     if (incomingGameType === 'audio') {
                         if (this.online.isRestoring && Array.isArray(msg.questionIds) && msg.questionIds.length) {
@@ -444,6 +489,7 @@
                         return;
                     }
                     this.online.status = 'lobby';
+                    this.refreshOnlineAudioStartButton?.();
                     this.hideOnlineCountdown();
                     if (this.currentView === 'results' || this.currentView === 'game' || this.currentView === 'audio-quiz') this.showView('online-lobby');
                     if (this.online.isRestoring) this.online.isRestoring = false;
@@ -453,6 +499,7 @@
                 const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
                 this.online.gameType = incomingGameType;
                 this.online.status = 'playing';
+                this.refreshOnlineAudioStartButton?.();
                 if (this.online.isRestoring) {
                     this.online.isRestoring = false;
                     const key = this.getOnlineMatchKey(msg.questionIds);
@@ -524,6 +571,7 @@
             this.online.category = category || 'all';
             this.currentQuestionIdx = startIdx;
             this.lifelines = { fifty: false, hint: false, swap: false };
+            this.fiftyFiftyHidden = null;
         
             if (!options.preserveScores) {
                 this.online.playersMap.forEach((p) => {
@@ -533,7 +581,7 @@
                     p.answeredQIdx = -1;
                 });
             }
-            this.publishMyRetainedPresence();
+            // joinRoom already wrote this player's presence; don't send an extra API request at match start.
         
             this.showView('game', { keepScroll: !!options.restore });
             this.renderCurrentQuestion({ restore: !!options.restore });
@@ -596,11 +644,12 @@
             const questionIds = selectedQ.map(q => q.id);
         
             this.online.status = 'playing';
+            this.refreshOnlineAudioStartButton?.();
             this.online.gameType = 'classic';
             this.online.failedMatchKey = null;
             this.online.finishHandled = false;
             this.online.advanceRequestInFlight = false;
-            this.online.countdownUntil = Date.now() + 6000;
+            this.online.countdownUntil = Date.now() + 3000;
             this.online.category = category;
             this.online.advancing = false;
             this.activeQuestions = selectedQ;
@@ -616,20 +665,10 @@
                 p.answeredQIdx = -1;
             });
         
-            // Keep the lobby visible while every connected device counts down together.
+            // One server transaction saves the room state and broadcasts START_GAME.
+            // This removes the old second writeRoom round-trip before the countdown.
             this.showView('online-lobby');
-            try { await this.publishMyRetainedPresence(); } catch (error) {
-                this.showToast('Η παρουσία του παίκτη δεν συγχρονίστηκε ακόμη. Θα γίνει νέα προσπάθεια.', 'warning');
-            }
-            const stateSaved = await this.publishRetainedRoomState();
-            if (!stateSaved) {
-                this.online.status = 'lobby';
-                this.stopTimer();
-                this.showView('online-lobby');
-                return;
-            }
-            // State is saved before the event, so late clients can recover from the room document.
-            await this.broadcastRoomEvent({
+            const started = await this.broadcastRoomEvent({
                 type: 'START_GAME',
                 gameType: 'classic',
                 questionIds,
@@ -639,6 +678,13 @@
                 round: this.online.round || 1,
                 countdownUntil: this.online.countdownUntil
             });
+            if (!started) {
+                this.online.status = 'lobby';
+                this.refreshOnlineAudioStartButton?.();
+                this.stopTimer();
+                this.showView('online-lobby');
+                return;
+            }
             this.scheduleOnlineStart(questionIds, tSec, diff, 0, category, this.online.countdownUntil);
             this.persistAppState();
         },
@@ -663,10 +709,11 @@
             const questionIds = selected.map(question => `audio:${question.id}`);
             this.online.gameType = 'audio';
             this.online.status = 'playing';
+            this.refreshOnlineAudioStartButton?.();
             this.online.failedMatchKey = null;
             this.online.finishHandled = false;
             this.online.advanceRequestInFlight = false;
-            this.online.countdownUntil = Date.now() + 6000;
+            this.online.countdownUntil = Date.now() + 3000;
             this.online.category = 'all';
             this.online.advancing = false;
             this.activeQuestions = selected.map(question => ({ ...question, id: `audio:${question.id}` }));
@@ -683,15 +730,7 @@
             });
 
             this.showView('online-lobby');
-            try { await this.publishMyRetainedPresence(); } catch (_) {}
-            const stateSaved = await this.publishRetainedRoomState();
-            if (!stateSaved) {
-                this.online.status = 'lobby';
-                this.online.gameType = 'classic';
-                this.showView('online-lobby');
-                return;
-            }
-            await this.broadcastRoomEvent({
+            const started = await this.broadcastRoomEvent({
                 type: 'START_GAME',
                 gameType: 'audio',
                 questionIds,
@@ -701,8 +740,14 @@
                 round: this.online.round || 1,
                 countdownUntil: this.online.countdownUntil
             });
-            // The retained room document is authoritative. Schedule the host locally
-            // even if the optional event fan-out fails; guests can recover from ROOM_STATE.
+            if (!started) {
+                this.online.status = 'lobby';
+                this.online.gameType = 'classic';
+                this.refreshOnlineAudioStartButton?.();
+                this.showView('online-lobby');
+                return;
+            }
+            // The same server transaction also updates retained room state.
             this.scheduleOnlineStart(questionIds, 25, 'all', 0, 'all', this.online.countdownUntil, false, 'audio');
             this.persistAppState();
         },

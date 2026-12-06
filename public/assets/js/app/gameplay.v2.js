@@ -23,6 +23,7 @@
             this.currentQuestionIdx = 0;
             this.currentTurnPlayerIdx = 0;
             this.lifelines = { fifty: false, hint: false, swap: false };
+            this.fiftyFiftyHidden = null;
             if (this.mode === 'solo') this.beginStudyTracking();
             else {
                 this.studyAnswers = [];
@@ -145,6 +146,15 @@
                     <span class="answer-state-icon" aria-hidden="true"></span>
                 </button>
             `).join('');
+
+            // Preserve a just-used 50:50 if this same question is re-rendered by
+            // a room snapshot or a restored session.
+            if (this.fiftyFiftyHidden?.questionId === String(q.id)) {
+                this.fiftyFiftyHidden.indices.forEach((idx) => {
+                    const btn = document.getElementById(`opt-btn-${idx}`);
+                    if (btn) { btn.hidden = true; btn.classList.add('hidden'); btn.style.setProperty('display', 'none', 'important'); btn.setAttribute('aria-hidden', 'true'); }
+                });
+            }
         
             if (restoreAnswered) {
                 this.restoreAnsweredQuestionUI(restoredAnswerIdx);
@@ -294,23 +304,37 @@
         },
 
         useLifeline5050() {
-            if (this.hasAnsweredCurrent || this.lifelines.fifty) return;
-            this.lifelines.fifty = true;
-            this.sound.playLifeline();
-            document.getElementById('lifeline-5050').disabled = true;
-        
+            if (this.hasAnsweredCurrent || this.lifelines?.fifty) return;
             const q = this.activeQuestions[this.currentQuestionIdx];
-            const wrongIndices = q.options.map((_, i) => i).filter(i => i !== q.correct);
-            const toHide = this.shuffleArray(wrongIndices).slice(0, Math.min(2, wrongIndices.length));
-        
+            const options = Array.isArray(q?.options) ? q.options : [];
+            const correctIndex = Number(q?.correct);
+            const wrongIndices = options.map((_, i) => i).filter(i => i !== correctIndex);
+            if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length || wrongIndices.length < 2) {
+                this.showToast(this.language === 'en' ? '50:50 is unavailable for this question.' : 'Το 50:50 δεν είναι διαθέσιμο σε αυτή την ερώτηση.', 'warning');
+                return;
+            }
+            const toHide = this.shuffleArray(wrongIndices).slice(0, 2);
+            this.lifelines.fifty = true;
+            this.fiftyFiftyHidden = { questionId: String(q.id), indices: toHide };
+            this.sound.playLifeline();
+            const lifelineButton = document.getElementById('lifeline-5050');
+            if (lifelineButton) lifelineButton.disabled = true;
+            // Use the native hidden attribute as well as the CSS class so the
+            // eliminated answers are removed consistently on desktop and mobile.
             toHide.forEach(idx => {
                 const btn = document.getElementById(`opt-btn-${idx}`);
                 if (btn) {
+                    btn.hidden = true;
                     btn.disabled = true;
-                    btn.classList.add('opacity-25', 'pointer-events-none', 'line-through');
+                    btn.classList.add('hidden');
+                    btn.style.setProperty('display', 'none', 'important');
+                    btn.setAttribute('aria-hidden', 'true');
                 }
             });
-            this.showToast('✂️ 50:50: Αφαιρέθηκαν 2 λανθασμένες απαντήσεις!', 'info');
+            this.persistAppState?.();
+            this.showToast(this.language === 'en'
+                ? '✂️ 50:50: Two incorrect answers were removed!'
+                : '✂️ 50:50: Αφαιρέθηκαν 2 λανθασμένες απαντήσεις!', 'info');
         },
 
         useLifelineHint() {
@@ -484,6 +508,7 @@
                         // FINISH_GAME atomically marks the room finished on the server.
                         this.currentQuestionIdx = nextIdx;
                         this.online.status = 'finished';
+                        this.refreshOnlineAudioStartButton?.();
                         if (this.online.gameType === 'audio' && this.audioQuizState?.online) this.completeAudioQuiz();
                         else this.finishGame();
                         return;
@@ -533,6 +558,7 @@
                 if (this.online.finishHandled) return;
                 this.online.finishHandled = true;
                 this.online.status = 'finished';
+                this.refreshOnlineAudioStartButton?.();
             }
             this.stopTimer();
             if (!options.restore) {

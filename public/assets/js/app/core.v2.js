@@ -204,6 +204,9 @@ window.BibleQuizApp = class BibleQuizApp {
                 this.hasAnsweredCurrent = !!saved.hasAnsweredCurrent;
                 this.lastAnswerIdx = Number.isInteger(saved.lastAnswerIdx) ? saved.lastAnswerIdx : null;
                 if (saved.lifelines && typeof saved.lifelines === 'object') this.lifelines = { fifty: !!saved.lifelines.fifty, hint: !!saved.lifelines.hint, swap: !!saved.lifelines.swap };
+                this.fiftyFiftyHidden = saved.fiftyFiftyHidden && typeof saved.fiftyFiftyHidden === 'object'
+                    ? { questionId: String(saved.fiftyFiftyHidden.questionId ?? ''), indices: Array.isArray(saved.fiftyFiftyHidden.indices) ? saved.fiftyFiftyHidden.indices.filter(Number.isInteger).slice(0, 2) : [] }
+                    : null;
                 if (Array.isArray(saved.studyAnswers)) this.studyAnswers = saved.studyAnswers.slice(-2000);
                 this.studyMatchId = typeof saved.studyMatchId === 'string' ? saved.studyMatchId : null;
                 this.studyMode = ['solo', 'online'].includes(saved.studyMode) ? saved.studyMode : null;
@@ -250,6 +253,7 @@ window.BibleQuizApp = class BibleQuizApp {
                     hasAnsweredCurrent: this.hasAnsweredCurrent,
                     lastAnswerIdx: this.lastAnswerIdx,
                     lifelines: this.lifelines,
+                    fiftyFiftyHidden: this.fiftyFiftyHidden,
                     studyAnswers: (this.studyAnswers || []).slice(-2000),
                     studyMatchId: this.studyMatchId,
                     studyMode: this.studyMode,
@@ -335,22 +339,28 @@ window.BibleQuizApp = class BibleQuizApp {
             this.bindKeyboardShortcuts();
             window.addEventListener('beforeunload', () => this.persistAppState());
         
-            // Render the local quiz first; cloud readiness must not block first interaction.
-            try { await window.__JW_CLOUD_BRIDGE_READY__; } catch (_) {}
-        
-            // Εκκίνηση Firebase Cloud Bridge + συγχρονισμός κατάταξης.
-            let cloudReady = false;
-            if (window.__JW_CLOUD_BRIDGE__) {
-                cloudReady = await window.__JW_CLOUD_BRIDGE__.init();
-                if (cloudReady) {
-                    this.leaderboard.fbUnsubLb = window.__JW_CLOUD_BRIDGE__.subscribeLeaderboard((cloudList) => {
-                        this.mergeLeaderboardEntries(cloudList);
-                    });
+            // Warm up Firebase in the background. The first screen and local play
+            // must never wait for anonymous auth, Firestore, or leaderboard traffic.
+            this.cloudReadyPromise = (async () => {
+                try {
+                    await window.__JW_CLOUD_BRIDGE_READY__;
+                    const bridge = window.__JW_CLOUD_BRIDGE__;
+                    return bridge ? !!(await bridge.init()) : false;
+                } catch (error) {
+                    console.warn('Firebase warm-up skipped:', error);
+                    return false;
                 }
-            }
+            })();
+            this.cloudReadyPromise.then((cloudReady) => {
+                if (!cloudReady || !window.__JW_CLOUD_BRIDGE__ || this.leaderboard.fbUnsubLb) return;
+                this.leaderboard.fbUnsubLb = window.__JW_CLOUD_BRIDGE__.subscribeLeaderboard((cloudList) => {
+                    this.mergeLeaderboardEntries(cloudList);
+                });
+                this.renderHomeStats();
+            }).catch(error => console.warn('Cloud background initialization:', error));
         
             this.renderHomeStats();
-        
+
             // Με F5 δεν επανασυνδέουμε αυτόματα τον παίκτη στο ίδιο δωμάτιο.
             // Τον επιστρέφουμε στην online είσοδο και αφαιρούμε την παλιά συμμετοχή,
             // ώστε να ξαναβάλει τον κωδικό και να μη μένουν ξεχασμένες θέσεις.
@@ -359,10 +369,12 @@ window.BibleQuizApp = class BibleQuizApp {
             const savedRoom = this._restoredSession?.online?.roomCode || null;
             let handledOnlineEntry = false;
             if (savedRoom && this._restoredSession?.mode === 'online') {
-                if (cloudReady) {
+                // Clean up the previous tab asynchronously; don't hold the app startup.
+                this.cloudReadyPromise.then(async (cloudReady) => {
+                    if (!cloudReady || !window.__JW_CLOUD_BRIDGE__) return;
                     try { await window.__JW_CLOUD_BRIDGE__.leaveRoom(savedRoom); }
                     catch (error) { console.warn('Η παλιά online συμμετοχή θα καθαριστεί από τον μηχανισμό αδρανών παικτών:', error); }
-                }
+                }).catch(() => {});
                 this.online.roomCode = null;
                 this.online.isHost = false;
                 this.online.status = 'lobby';
@@ -401,7 +413,7 @@ window.BibleQuizApp = class BibleQuizApp {
         
             // Το παλιό δημόσιο MQTT leaderboard έχει απενεργοποιηθεί· τα δεδομένα έρχονται από Firestore.
             this.persistAppState();
-            if (this._restoredSession && !resumedOnline) {
+            if (this._restoredSession && !this.online.roomCode) {
                 const scrollY = Number(this._restoredSession.scrollY) || 0;
                 setTimeout(() => window.scrollTo({ top: scrollY, behavior: 'auto' }), 120);
             }

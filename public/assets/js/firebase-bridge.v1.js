@@ -23,6 +23,10 @@
                         const cred = await signInAnonymously(this.auth);
                         this.user = cred.user;
                         this.enabled = !!this.user;
+                        // Warm the first ID token in the background. Do not make room
+                        // entry wait for this extra token request; api() will await it
+                        // only when the first room request actually needs it.
+                        if (this.user) this.user.getIdToken().catch(() => {});
                         return this.enabled;
                     } catch (error) {
                         console.error('Firebase initialization failed:', error);
@@ -37,7 +41,7 @@
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
                 const token = await this.user.getIdToken();
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 20000);
+                const timeoutId = setTimeout(() => controller.abort(), 12000);
                 try {
                     const response = await fetch(path, {
                         method: 'POST',
@@ -49,7 +53,7 @@
                     if (!response.ok) throw new Error(data.error || `Σφάλμα server (${response.status})`);
                     return data;
                 } catch (error) {
-                    if (error?.name === 'AbortError') throw new Error('Η σύνδεση καθυστέρησε. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
+                    if (error?.name === 'AbortError') throw new Error('Η σύνδεση καθυστέρησε πάνω από 12 δευτερόλεπτα. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
                     throw error;
                 } finally {
                     clearTimeout(timeoutId);
@@ -58,15 +62,16 @@
             async joinRoom(roomCode, isHost, player) {
                 return this.api('/api/room', { action: isHost ? 'create' : 'join', roomCode, player });
             },
-            subscribeRoom(roomCode, onData) {
+            subscribeRoom(roomCode, onData, onStatus) {
                 if (!this.enabled || !this.db) return null;
                 const roomRef = doc(this.db, 'rooms', roomCode);
                 const unsubRoom = onSnapshot(roomRef, snap => {
-                    if (!snap.exists()) return;
+                    if (!snap.exists()) { onStatus?.('missing'); return; }
+                    onStatus?.('connected');
                     const d = snap.data();
                     onData({ type: 'ROOM_STATE', roomCode, status: d.status, gameType: d.gameType === 'audio' ? 'audio' : 'classic', round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
-                }, error => console.error('Room listener:', error));
-                const eventsRef = query(collection(this.db, 'rooms', roomCode, 'events'), orderBy('createdAt', 'desc'), limit(50));
+                }, error => { console.error('Room listener:', error); onStatus?.('error'); });
+                const eventsRef = query(collection(this.db, 'rooms', roomCode, 'events'), orderBy('createdAt', 'desc'), limit(20));
                 let firstSnapshot = true;
                 const unsubEvents = onSnapshot(eventsRef, snap => {
                     if (firstSnapshot) { firstSnapshot = false; return; }
