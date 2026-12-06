@@ -29,6 +29,7 @@ export async function handler(event) {
         uid: user.uid,
         name,
         avatar: String(body.player?.avatar || '🦁').slice(0, 8),
+        language: body.player?.language === 'en' ? 'en' : 'el',
         score: 0,
         streak: 0,
         correct: 0,
@@ -190,6 +191,7 @@ export async function handler(event) {
           ...old,
           name: cleanName(p.name || old.name),
           avatar: String(p.avatar || old.avatar).slice(0, 8),
+          language: p.language === 'en' ? 'en' : p.language === 'el' ? 'el' : (old.language === 'en' ? 'en' : 'el'),
           score: preserveGameStats
             ? Math.max(0, Math.min(1000000, Number.isFinite(oldScore) ? oldScore : 0))
             : Math.max(0, Math.min(1000000, Number(p.score) || 0)),

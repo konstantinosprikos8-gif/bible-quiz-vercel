@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-quiz-shell-v8';
+const CACHE_NAME = 'bible-quiz-shell-v10';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   '/assets/js/app/multiplayer.v2.js',
   '/assets/js/app/leaderboard.v2.js',
   '/assets/js/app/community.v2.js',
+  '/assets/js/app/i18n.v1.js',
   '/assets/js/app/bootstrap.v2.js',
   '/assets/js/pwa.v1.js',
   '/icons/icon-192.v2.png',

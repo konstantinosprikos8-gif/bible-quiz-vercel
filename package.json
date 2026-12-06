@@ -1,6 +1,6 @@
 {
   "name": "bible-quiz-platform",
-  "version": "1.3.2",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vercel dev",
-    "check": "node --check public/assets/js/question-bank.v2.js && node --check public/assets/js/app-helpers.v1.js && node --check public/assets/js/firebase-bridge.v1.js && node --check public/assets/js/firebase-bridge-ready.v1.js && node --check public/assets/js/app/core.v2.js && node --check public/assets/js/app/home.v2.js && node --check public/assets/js/app/setup.v2.js && node --check public/assets/js/app/study.v2.js && node --check public/assets/js/app/gameplay.v2.js && node --check public/assets/js/app/multiplayer.v2.js && node --check public/assets/js/app/leaderboard.v2.js && node --check public/assets/js/app/community.v2.js && node --check public/assets/js/app/bootstrap.v2.js && node --check public/assets/js/pwa.v1.js && node --check public/sw.js"
+    "check": "node --check public/assets/js/question-bank.v2.js && node --check public/assets/js/app-helpers.v1.js && node --check public/assets/js/firebase-bridge.v1.js && node --check public/assets/js/firebase-bridge-ready.v1.js && node --check public/assets/js/app/core.v2.js && node --check public/assets/js/app/home.v2.js && node --check public/assets/js/app/setup.v2.js && node --check public/assets/js/app/study.v2.js && node --check public/assets/js/app/gameplay.v2.js && node --check public/assets/js/app/multiplayer.v2.js && node --check public/assets/js/app/leaderboard.v2.js && node --check public/assets/js/app/community.v2.js && node --check public/assets/js/app/i18n.v1.js && node --check public/assets/js/app/bootstrap.v2.js && node --check public/assets/js/pwa.v1.js && node --check public/sw.js && node --check server/room.mjs && node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2"

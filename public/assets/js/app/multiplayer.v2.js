@@ -174,6 +174,7 @@
                     id: this.online.myId,
                     name: playerName,
                     avatar: this.online.myAvatar,
+                    language: this.language === 'en' ? 'en' : 'el',
                     score: 0,
                     streak: 0,
                     correct: 0,
@@ -257,6 +258,7 @@
             if (!this.online.roomCode) return;
             const me = this.online.playersMap.get(this.online.myId);
             if (!me || !window.__JW_CLOUD_BRIDGE__?.enabled) return;
+            me.language = this.language === 'en' ? 'en' : 'el';
             me.lastSeen = Date.now();
             return window.__JW_CLOUD_BRIDGE__.updatePresence(this.online.roomCode, me).catch(error => { console.warn('Presence update:', error); throw error; });
         },
@@ -528,7 +530,10 @@
                     <div class="flex items-center gap-2.5 min-w-0">
                         <span class="text-2xl shrink-0">${p.avatar}</span>
                         <div class="truncate">
-                            <div class="font-extrabold text-sm text-jw-navy truncate">${p.name}</div>
+                            <div class="font-extrabold text-sm text-jw-navy truncate flex items-center gap-1.5">
+                                <span class="truncate">${p.name}</span>
+                                <span class="shrink-0 rounded px-1 py-0.5 bg-white border border-slate-200 text-[9px] font-black text-slate-500">${p.language === 'en' ? '🇬🇧 EN' : '🇬🇷 EL'}</span>
+                            </div>
                             <div class="text-[11px] font-bold ${p.isHost ? 'text-emerald-700' : 'text-jw-muted'}">
                                 ${this.currentView === 'game' ? (p.answeredQIdx === this.currentQuestionIdx ? '✅ Απάντησε' : '⏳ Απαντά...') : (p.isHost ? '👑 Δημιουργός' : '🟢 Συνδεδεμένος')}
                             </div>
