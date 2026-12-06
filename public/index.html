@@ -2097,6 +2097,7 @@
                     countdownTimeout: null,
                     countdownKey: null,
                     startedMatchKey: null,
+                    failedMatchKey: null,
                     isRestoring: false,
                     restoreView: null,
                     joinInFlight: false,
@@ -2322,6 +2323,7 @@
                     this.online.isRestoring = false;
                     this.online.wantsRoomRestore = true;
                     this.online.startedMatchKey = null;
+                    this.online.failedMatchKey = null;
                     document.getElementById('online-entry-box')?.classList.remove('hidden');
                     document.getElementById('online-room-box')?.classList.add('hidden');
                     const nameInput = document.getElementById('online-player-name');
@@ -3630,6 +3632,7 @@
                     this.online.status = 'lobby';
                     this.online.finishHandled = false;
                     this.online.startedMatchKey = null;
+                    this.online.failedMatchKey = null;
                     this.online.countdownKey = null;
                     this.online.countdownUntil = 0;
                     this.online.playersMap.forEach(p => {
@@ -3667,49 +3670,85 @@
             }
 
             getOnlineMatchKey(questionIds) {
-                return `${this.online.roomCode || 'room'}:${this.online.round || 1}:${(questionIds || []).map(String).join(',')}`;
+                // A match is unique per room round, not per snapshot payload.
+                // Firestore state and START_GAME events can deliver the question IDs
+                // in separate updates; they must never start competing countdowns.
+                return `${this.online.roomCode || 'room'}:${this.online.round || 1}`;
             }
 
             scheduleOnlineStart(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all', countdownUntil = 0, immediate = false) {
                 if (!Array.isArray(questionIds) || !questionIds.length) return;
                 const key = this.getOnlineMatchKey(questionIds);
-                if (this.online.startedMatchKey === key || this.online.countdownKey === key) return;
+                if (this.online.startedMatchKey === key || this.online.failedMatchKey === key || this.online.countdownKey === key) return;
+
+                // Cancel only an older round's timer. Duplicate updates for this round
+                // are ignored by the stable room+round key above.
                 this.hideOnlineCountdown();
                 this.online.countdownKey = key;
+
                 const suppliedStart = Number(countdownUntil);
-                const startAt = immediate ? Date.now() : (Number.isFinite(suppliedStart) && suppliedStart > 0 ? suppliedStart : Date.now() + 3000);
+                const startAt = immediate
+                    ? Date.now()
+                    : (Number.isFinite(suppliedStart) && suppliedStart > Date.now()
+                        ? suppliedStart
+                        : Date.now() + 3000);
+
+                let completed = false;
                 const finishStart = () => {
-                    if (this.online.countdownKey !== key) return;
-                    this.online.countdownKey = null;
-                    this.online.startedMatchKey = key;
+                    if (completed || this.online.countdownKey !== key) return;
+                    completed = true;
+                    if (this.online.countdownTimer) clearInterval(this.online.countdownTimer);
+                    if (this.online.countdownTimeout) clearTimeout(this.online.countdownTimeout);
                     this.online.countdownTimer = null;
                     this.online.countdownTimeout = null;
-                    document.getElementById('online-countdown-overlay')?.classList.add('hidden');
-                    this.startOnlineGameFromIds(questionIds, timeLimit, difficulty, startIdx, category);
-                };
-                const remaining = Math.max(0, startAt - Date.now());
-                if (remaining > 0) {
+                    this.online.countdownKey = null;
+
                     const overlay = document.getElementById('online-countdown-overlay');
-                    const numberEl = document.getElementById('online-countdown-number');
-                    const headingEl = overlay?.querySelector('.text-sm');
-                    const updateNumber = () => {
-                        const msLeft = startAt - Date.now();
-                        // Show a short preparation state while the start signal reaches
-                        // slower devices, then display a complete 3, 2, 1 sequence.
-                        overlay?.classList.remove('hidden');
-                        if (msLeft > 3000) {
-                            if (numberEl) numberEl.textContent = '…';
-                            if (headingEl) headingEl.textContent = 'Ετοιμαστείτε!';
-                            return;
-                        }
-                        if (numberEl) numberEl.textContent = String(Math.max(1, Math.min(3, Math.ceil(msLeft / 1000))));
-                        if (headingEl) headingEl.textContent = 'Ετοιμαστείτε!';
-                    };
-                    updateNumber();
+                    overlay?.classList.add('hidden');
+
+                    // Mark the round as started only after the local question bank
+                    // has successfully resolved every question ID.
+                    const started = this.startOnlineGameFromIds(
+                        questionIds, timeLimit, difficulty, startIdx, category
+                    );
+                    if (started === true) {
+                        this.online.startedMatchKey = key;
+                    } else {
+                        this.online.startedMatchKey = null;
+                        this.online.failedMatchKey = key;
+                        this.online.status = 'lobby';
+                        this.stopTimer();
+                        this.showView('online-lobby');
+                    }
+                };
+
+                const overlay = document.getElementById('online-countdown-overlay');
+                const numberEl = document.getElementById('online-countdown-number');
+                const headingEl = overlay?.querySelector('.text-sm');
+                const updateNumber = () => {
+                    if (completed || this.online.countdownKey !== key) {
+                        if (this.online.countdownTimer) clearInterval(this.online.countdownTimer);
+                        this.online.countdownTimer = null;
+                        return;
+                    }
+                    const msLeft = startAt - Date.now();
+                    if (msLeft <= 0) {
+                        finishStart();
+                        return;
+                    }
+                    overlay?.classList.remove('hidden');
+                    if (headingEl) headingEl.textContent = 'Ετοιμαστείτε!';
+                    if (numberEl) {
+                        numberEl.textContent = String(Math.max(1, Math.min(3, Math.ceil(msLeft / 1000))));
+                    }
+                };
+
+                updateNumber();
+                if (!completed) {
                     this.online.countdownTimer = setInterval(updateNumber, 50);
-                    this.online.countdownTimeout = setTimeout(finishStart, remaining);
-                } else {
-                    finishStart();
+                    // Watchdog fallback: the interval itself also calls finishStart,
+                    // so throttled browser timers cannot leave the overlay stuck at 1.
+                    this.online.countdownTimeout = setTimeout(finishStart, Math.max(0, startAt - Date.now()) + 250);
                 }
             }
 
@@ -3782,6 +3821,7 @@
                     this.online.status = 'lobby';
                     this.online.round = Math.max(1, this.online.round || 1);
                     this.online.startedMatchKey = null;
+                    this.online.failedMatchKey = null;
                     this.online.countdownUntil = 0;
                     this.online.myName = playerName;
                     this.online.playersMap.clear();
@@ -3952,6 +3992,7 @@
                         this.online.round = incomingRound;
                         this.online.finishHandled = false;
                         this.online.startedMatchKey = null;
+                        this.online.failedMatchKey = null;
                         this.online.status = 'lobby';
                         this.online.countdownUntil = 0;
                         this.activeQuestions = [];
@@ -4033,6 +4074,12 @@
                             this.finishGame();
                         }
                     } else if (msg.status === 'lobby') {
+                        // Ignore a delayed lobby snapshot after this round has already
+                        // transitioned to playing. Otherwise it can cancel the countdown
+                        // or return the player to the waiting screen.
+                        if (this.online.status === 'playing' || this.online.countdownKey) {
+                            return;
+                        }
                         this.online.status = 'lobby';
                         this.hideOnlineCountdown();
                         if (this.currentView === 'results' || this.currentView === 'game') this.showView('online-lobby');
@@ -4040,6 +4087,7 @@
                     }
                     this.persistAppState();
                 } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.online.status !== 'finished') {
+                    this.online.status = 'playing';
                     if (this.online.isRestoring) {
                         this.online.isRestoring = false;
                         const key = this.getOnlineMatchKey(msg.questionIds);
@@ -4086,10 +4134,13 @@
                 // while additional/custom IDs are strings, so normalize both sides.
                 const byId = new Map(this.getAllQuestions().map(q => [String(q.id), q]));
                 const resolved = questionIds.map(id => byId.get(String(id))).filter(Boolean);
-                if (resolved.length === 0) return;
+                if (resolved.length === 0) {
+                    this.showToast('Δεν βρέθηκαν οι ερωτήσεις του αγώνα σε αυτή τη συσκευή. Ελέγξτε ότι όλοι έχουν την ίδια ενημερωμένη έκδοση.', 'warning');
+                    return false;
+                }
                 if (resolved.length !== questionIds.length) {
-                    this.showToast('Δεν βρέθηκαν όλες οι κοινές ερωτήσεις στη συσκευή. Ανανεώστε τη σελίδα και ξαναμπείτε στο δωμάτιο.', 'warning');
-                    return;
+                    this.showToast('Λείπουν ορισμένες ερωτήσεις από αυτή τη συσκευή. Ελέγξτε ότι όλοι έχουν την ίδια ενημερωμένη έκδοση.', 'warning');
+                    return false;
                 }
 
                 this.hideOnlineCountdown();
@@ -4117,6 +4168,7 @@
 
                 this.showView('game', { keepScroll: !!options.restore });
                 this.renderCurrentQuestion({ restore: !!options.restore });
+                return true;
             }
 
             renderOnlinePlayersList() {
@@ -4166,6 +4218,7 @@
                 const questionIds = selectedQ.map(q => q.id);
 
                 this.online.status = 'playing';
+                this.online.failedMatchKey = null;
                 this.online.finishHandled = false;
                 this.online.advanceRequestInFlight = false;
                 this.online.countdownUntil = Date.now() + 6000;
@@ -4250,6 +4303,7 @@
                 this.online.status = 'lobby';
                 this.online.isRestoring = false;
                 this.online.startedMatchKey = null;
+                this.online.failedMatchKey = null;
                 document.getElementById('online-room-box')?.classList.add('hidden');
                 document.getElementById('online-entry-box')?.classList.remove('hidden');
                 if (!silent) this.showView('home');
