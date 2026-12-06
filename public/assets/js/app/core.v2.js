@@ -129,6 +129,8 @@ window.BibleQuizApp = class BibleQuizApp {
             isHost: false,
             status: 'lobby', // 'lobby' | 'playing' | 'finished'
             gameType: 'classic', // 'classic' | 'audio'
+            teamsEnabled: false,
+            teamCount: 0,
             category: 'all',
             round: 1,
             countdownUntil: 0,
@@ -218,6 +220,8 @@ window.BibleQuizApp = class BibleQuizApp {
                     this.online.roomCode = /^\d{4}$/.test(String(saved.online.roomCode || '')) ? String(saved.online.roomCode) : null;
                     this.online.isHost = !!saved.online.isHost;
                     this.online.category = String(saved.online.category || 'all');
+                    this.online.teamsEnabled = !!saved.online.teamsEnabled;
+                    this.online.teamCount = Number(saved.online.teamCount) || 0;
                     this.online.round = Number.isInteger(saved.online.round) ? Math.max(1, saved.online.round) : 1;
                     if (Array.isArray(saved.online.players)) this.online.playersMap = new Map(saved.online.players.filter(row => Array.isArray(row) && row.length === 2));
                 }
@@ -265,6 +269,8 @@ window.BibleQuizApp = class BibleQuizApp {
                         roomCode: this.online.roomCode,
                         isHost: this.online.isHost,
                         category: this.online.category,
+                        teamsEnabled: !!this.online.teamsEnabled,
+                        teamCount: Number(this.online.teamCount) || 0,
                         round: this.online.round,
                         players: Array.from(this.online.playersMap.entries())
                     }

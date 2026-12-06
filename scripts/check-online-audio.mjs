@@ -9,9 +9,12 @@ const bridge = fs.readFileSync('public/assets/js/firebase-bridge.v1.js', 'utf8')
 const server = fs.readFileSync('server/room.mjs', 'utf8');
 
 assert.ok(html.includes('id="btn-online-audio-start"'), 'The host-only online audio start button is missing.');
+assert.ok(html.includes('id="online-audio-team-mode"'), 'The host must be able to choose individual or team scoring.');
 assert.ok(html.includes('onclick="app.startOnlineAudioGameAsHost()"'), 'The online audio button must invoke the host start action.');
 assert.ok(multiplayer.includes('async startOnlineAudioGameAsHost()'), 'The online host start method is missing.');
 assert.ok(multiplayer.includes('`audio:${question.id}`'), 'The host must publish shared, namespaced audio question IDs.');
+assert.ok(multiplayer.includes('this.shuffleArray(source).slice(0, 5)'), 'Each online audio round must randomly select exactly five of the fourteen recordings.');
+assert.ok(multiplayer.includes("index % 2 === 0 ? 'A' : 'B'"), 'The host must assign players evenly to two teams.');
 assert.ok(multiplayer.includes("gameType: 'audio'"), 'The host must identify the room game type as audio.');
 assert.ok(multiplayer.includes("false, 'audio'"), 'The audio round must use the shared online countdown/start path.');
 assert.ok(audio.includes('startOnlineAudioGameFromIds(questionIds'), 'Each device must resolve the shared audio question IDs locally.');
@@ -21,5 +24,9 @@ assert.ok(gameplay.includes("this.online.gameType === 'audio'"), 'The shared mul
 assert.ok(bridge.includes("gameType: d.gameType === 'audio' ? 'audio' : 'classic'"), 'Firebase room snapshots must carry the game type.');
 assert.ok(server.includes("!['classic', 'audio'].includes(payload.gameType || 'classic')"), 'The room API must accept the audio game type.');
 assert.ok(server.includes("gameType: payload.gameType === 'audio' ? 'audio' : 'classic'"), 'START_GAME events must preserve the audio game type.');
+assert.ok(server.includes("roomUpdate.teamsEnabled = payload.gameType === 'audio' && payload.teamsEnabled === true"), 'The room API must retain the host-selected team mode.');
+assert.ok(server.includes('players.${uid}.teamId'), 'The room API must persist each player’s team assignment.');
+assert.ok(server.includes("teamId: player.teamId === 'A' || player.teamId === 'B' ? player.teamId : null"), 'The answer event must preserve the server-assigned team ID.');
+assert.ok(audio.includes('teamCards') && audio.includes('members.reduce'), 'The audio scoreboard must show live total points for each team.');
 
 console.log('Online audio check passed: shared question order, per-player language, Firebase room state, and synchronized answer barrier are wired.');

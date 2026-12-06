@@ -32,24 +32,41 @@
         refreshOnlineAudioStartButton() {
             const button = document.getElementById('btn-online-audio-start');
             const help = document.getElementById('online-audio-round-help');
+            const title = document.getElementById('online-audio-round-title');
+            const modeSelect = document.getElementById('online-audio-team-mode');
+            const modeLabel = document.getElementById('online-audio-team-mode-label');
+            const modeNote = document.getElementById('online-audio-team-note');
             if (!button) return;
             const english = this.language === 'en';
             const host = !!this.online?.isHost;
             const playing = this.online?.status === 'playing';
             const audioReady = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length === 14;
+            if (modeSelect) {
+                modeSelect.disabled = !host || playing || !audioReady;
+                if (!host && playing) modeSelect.value = this.online?.teamsEnabled ? 'teams' : 'individual';
+                const teamOption = modeSelect.querySelector('option[value="teams"]');
+                const individualOption = modeSelect.querySelector('option[value="individual"]');
+                if (teamOption) teamOption.textContent = english ? '👥 Teams — 2 balanced teams' : '👥 Ομαδικά — 2 ισορροπημένες ομάδες';
+                if (individualOption) individualOption.textContent = english ? '🧍 Individual scoring' : '🧍 Ατομικά';
+            }
+            if (title) title.textContent = english ? 'Audio Round — 5 random recordings from 14' : 'Ηχητικός Γύρος — 5 τυχαία από τα 14';
+            if (modeLabel) modeLabel.textContent = english ? 'Scoring mode' : 'Τρόπος βαθμολογίας';
+            if (modeNote) modeNote.textContent = modeSelect?.value === 'individual'
+                ? (english ? 'Each player earns points individually.' : 'Κάθε παίκτης συγκεντρώνει ατομικούς πόντους.')
+                : (english ? 'Players are automatically and evenly split into Teams A and B. Each team total is the sum of its members’ points.' : 'Οι παίκτες μοιράζονται αυτόματα και ισόποσα στις Ομάδες Α και Β. Το σκορ κάθε ομάδας είναι το άθροισμα των πόντων των μελών της.');
             button.disabled = !host || playing || !this.online?.roomCode || !audioReady;
             button.textContent = !audioReady
                 ? (english ? '🎧 Audio files are still loading' : '🎧 Φορτώνονται ακόμη τα ηχητικά αρχεία')
                 : playing
                 ? (english ? '🎧 Audio round in progress' : '🎧 Ο ηχητικός γύρος βρίσκεται σε εξέλιξη')
                 : host
-                    ? (english ? '🎧 Start audio round for everyone (14 recordings)' : '🎧 Έναρξη Ηχητικού Γύρου για Όλους (14 ηχογραφήσεις)')
+                    ? (english ? '🎧 Start audio round for everyone — 5 questions' : '🎧 Έναρξη Ηχητικού Γύρου για Όλους — 5 ερωτήσεις')
                     : (english ? '🎧 Waiting for the room host to start the audio round' : '🎧 Αναμονή να ξεκινήσει ο δημιουργός τον ηχητικό γύρο');
             if (help) help.textContent = !audioReady
                 ? (english ? 'The 14 audio recordings are not available in this app version. Refresh the page after updating.' : 'Οι 14 ηχογραφήσεις δεν είναι διαθέσιμες σε αυτή την έκδοση. Κάνε ανανέωση μετά την ενημέρωση.')
                 : host
-                ? (english ? 'Start the shared 14-recording round. Each player hears the same clue and sees answer choices in their own language.' : 'Ξεκίνα τον κοινό γύρο με 14 ηχογραφήσεις. Όλοι ακούν το ίδιο στοιχείο και βλέπουν τις επιλογές στη γλώσσα τους.')
-                : (english ? 'The room host starts the shared audio round. You will see the same recording and answer choices in your selected language.' : 'Ο δημιουργός του δωματίου ξεκινά τον κοινό ηχητικό γύρο. Θα δεις την ίδια ηχογράφηση και επιλογές στη γλώσσα σου.');
+                ? (english ? 'The host chooses individual or team scoring. Each match randomly selects 5 different recordings from the 14 available.' : 'Ο δημιουργός επιλέγει ατομική ή ομαδική βαθμολογία. Σε κάθε αγώνα επιλέγονται τυχαία 5 διαφορετικά ηχητικά από τα 14.')
+                : (english ? 'The host starts the shared five-question audio round. Everyone hears the same recordings and sees answer choices in their own language.' : 'Ο δημιουργός ξεκινά τον κοινό ηχητικό γύρο 5 ερωτήσεων. Όλοι ακούν τα ίδια ηχητικά και βλέπουν τις επιλογές στη γλώσσα τους.');
         },
 
         startAudioQuiz() {
@@ -268,6 +285,9 @@
 
             setText('audio-quiz-view-title', english ? 'Audio Quiz' : 'Ηχητικός Γύρος');
             setText('audio-quiz-badge', english ? '🎧 AUDIO ROUND' : '🎧 ΗΧΗΤΙΚΟΣ ΓΥΡΟΣ');
+            setText('audio-quiz-subtitle', state.online
+                ? (english ? '5 randomly selected recordings from a pool of 14' : '5 τυχαίες ηχογραφήσεις από σύνολο 14')
+                : (english ? '14 Bible audio clues' : '14 ηχητικά βιβλικά στοιχεία'));
             setText('audio-quiz-progress', english
                 ? `Question ${state.index + 1} of ${state.questions.length}`
                 : `Ερώτηση ${state.index + 1} από ${state.questions.length}`);
@@ -354,14 +374,25 @@
             const players = this.getOnlinePlayersArray().slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
             const active = this.getOnlineActivePlayersArray();
             const answered = active.filter(player => Number(player.answeredQIdx) === this.currentQuestionIdx).length;
-            container.innerHTML = players.map(player => {
+            const teamsEnabled = !!this.online.teamsEnabled;
+            const teamCards = teamsEnabled ? ['A', 'B'].map(teamId => {
+                const members = players.filter(player => player.teamId === teamId);
+                const total = members.reduce((sum, player) => sum + Math.max(0, Number(player.score) || 0), 0);
+                const label = this.language === 'en' ? `Team ${teamId}` : `Ομάδα ${teamId}`;
+                const memberText = this.language === 'en' ? `${members.length} players` : `${members.length} παίκτες`;
+                return `<div class="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5"><div class="flex items-center justify-between gap-2"><b class="text-xs font-black text-violet-950">${label}</b><b class="text-sm tabular-nums text-violet-950">${total} ${this.language === 'en' ? 'pts' : 'π.'}</b></div><div class="mt-1 text-[10px] font-semibold text-violet-800">${memberText}</div></div>`;
+            }).join('') : '';
+            const playerRows = players.map(player => {
                 const done = Number(player.answeredQIdx) === this.currentQuestionIdx;
                 const mine = player.id === this.online.myId;
+                const teamBadge = teamsEnabled && (player.teamId === 'A' || player.teamId === 'B')
+                    ? `<span class="rounded px-1 py-0.5 bg-violet-100 text-violet-800 text-[9px] font-black">${this.language === 'en' ? 'Team' : 'Ομάδα'} ${player.teamId}</span>` : '';
                 return `<div class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${mine ? 'border-jw-blue bg-blue-50' : 'border-slate-200 bg-slate-50'}">
-                    <div class="flex items-center gap-2 min-w-0"><span class="text-xl">${escape(player.avatar || '🎯')}</span><span class="truncate text-xs font-extrabold text-jw-navy">${escape(player.name || '')}</span><span class="text-[9px] font-black text-slate-500">${player.language === 'en' ? 'EN' : 'EL'}</span></div>
+                    <div class="flex items-center gap-2 min-w-0"><span class="text-xl">${escape(player.avatar || '🎯')}</span><span class="truncate text-xs font-extrabold text-jw-navy">${escape(player.name || '')}</span><span class="text-[9px] font-black text-slate-500">${player.language === 'en' ? 'EN' : 'EL'}</span>${teamBadge}</div>
                     <div class="flex items-center gap-2 shrink-0"><span class="text-[10px]">${done ? '✅' : '⏳'}</span><b class="text-xs tabular-nums text-jw-navy">${Math.max(0, Number(player.score) || 0)}</b></div>
                 </div>`;
             }).join('');
+            container.innerHTML = `${teamsEnabled ? `<div class="grid grid-cols-2 gap-2 mb-2">${teamCards}</div>` : ''}${playerRows}`;
             if (status) {
                 const text = this.language === 'en'
                     ? `${answered} of ${active.length} active players have answered this clue.`

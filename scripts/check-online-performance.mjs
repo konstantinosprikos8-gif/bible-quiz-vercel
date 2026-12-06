@@ -31,6 +31,6 @@ assert.ok(server.includes("if (payload.type === 'START_GAME')") && server.includ
 
 assert.ok(gameplay.includes("btn.hidden = true") && gameplay.includes("btn.style.setProperty('display', 'none', 'important')"), 'Classic 50:50 must actually remove two incorrect choices.');
 assert.ok(audio.includes('useAudioQuiz5050()') && audio.includes('button.hidden = true'), 'Audio 50:50 must actually remove two incorrect choices.');
-assert.ok(sw.includes('bible-quiz-shell-v16'), 'Service worker shell version must be bumped to refresh installed PWAs.');
+assert.ok(sw.includes('bible-quiz-shell-v17'), 'Service worker shell version must be bumped to refresh installed PWAs.');
 
 console.log('Online performance/UI checks passed: background auth, single-transaction start, visible audio round, and classic/audio 50:50 removal.');

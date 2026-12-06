@@ -52,6 +52,8 @@ export async function handler(event) {
             hostUid: user.uid,
             status: 'lobby',
             gameType: 'classic',
+            teamsEnabled: false,
+            teamCount: 0,
             round: 1,
             countdownUntil: 0,
             players: { [user.uid]: player },
@@ -146,6 +148,8 @@ export async function handler(event) {
         const update = {
           status: 'lobby',
           gameType: 'classic',
+          teamsEnabled: false,
+          teamCount: 0,
           round,
           countdownUntil: 0,
           questionIds: [],
@@ -157,6 +161,7 @@ export async function handler(event) {
           update[`players.${uid}.streak`] = 0;
           update[`players.${uid}.correct`] = 0;
           update[`players.${uid}.answeredQIdx`] = -1;
+          update[`players.${uid}.teamId`] = null;
           update[`players.${uid}.lastSeen`] = Number(freshRoom.players[uid]?.lastSeen) || Date.now();
         }
         tx.update(ref, update);
@@ -354,12 +359,28 @@ export async function handler(event) {
           roomUpdate.countdownUntil = Number.isFinite(Number(payload.countdownUntil))
             ? Math.max(0, Math.min(Date.now() + 15000, Number(payload.countdownUntil)))
             : 0;
-          for (const uid of Object.keys(freshRoom.players || {})) {
+          roomUpdate.teamsEnabled = payload.gameType === 'audio' && payload.teamsEnabled === true;
+          roomUpdate.teamCount = roomUpdate.teamsEnabled ? 2 : 0;
+          const requestedAssignments = payload.teamAssignments && typeof payload.teamAssignments === 'object' && !Array.isArray(payload.teamAssignments)
+            ? payload.teamAssignments
+            : {};
+          const activePlayerIds = new Set(Object.values(freshRoom.players || {}).map(member => String(member?.id || '')).filter(Boolean));
+          const safeTeamAssignments = {};
+          if (roomUpdate.teamsEnabled) {
+            for (const playerId of activePlayerIds) {
+              const teamId = requestedAssignments[playerId];
+              if (teamId === 'A' || teamId === 'B') safeTeamAssignments[playerId] = teamId;
+            }
+          }
+          for (const [uid, member] of Object.entries(freshRoom.players || {})) {
             roomUpdate[`players.${uid}.score`] = 0;
             roomUpdate[`players.${uid}.streak`] = 0;
             roomUpdate[`players.${uid}.correct`] = 0;
             roomUpdate[`players.${uid}.answeredQIdx`] = -1;
+            const assignedTeam = roomUpdate.teamsEnabled ? (safeTeamAssignments[String(member?.id || '')] || null) : null;
+            roomUpdate[`players.${uid}.teamId`] = assignedTeam;
           }
+          payload.teamAssignments = safeTeamAssignments;
         }
 
         // Record a player's answer, answer index, score and heartbeat in the same
@@ -424,7 +445,12 @@ export async function handler(event) {
 
         const safePayload = {
           ...payload,
-          ...(payload.type === 'START_GAME' ? { gameType: payload.gameType === 'audio' ? 'audio' : 'classic' } : {}),
+          ...(payload.type === 'START_GAME' ? {
+            gameType: payload.gameType === 'audio' ? 'audio' : 'classic',
+            teamsEnabled: payload.gameType === 'audio' && payload.teamsEnabled === true,
+            teamCount: payload.gameType === 'audio' && payload.teamsEnabled === true ? 2 : 0,
+            teamAssignments: payload.gameType === 'audio' && payload.teamsEnabled === true && payload.teamAssignments && typeof payload.teamAssignments === 'object' ? payload.teamAssignments : {}
+          } : {}),
           msgId: eventId,
           senderUid: user.uid,
           senderId: player.id,
@@ -440,6 +466,7 @@ export async function handler(event) {
             correct: Math.max(0, Number(p.correct) || 0),
             answeredQIdx: Number.isInteger(p.answeredQIdx) ? p.answeredQIdx : -1,
             isHost: !!p.isHost,
+            teamId: p.teamId === 'A' || p.teamId === 'B' ? p.teamId : null,
             lastSeen: Number(p.lastSeen) || 0
           }));
         } else {
@@ -450,7 +477,8 @@ export async function handler(event) {
             ...safePayload.player,
             id: player.id,
             name: player.name,
-            avatar: player.avatar
+            avatar: player.avatar,
+            teamId: player.teamId === 'A' || player.teamId === 'B' ? player.teamId : null
           };
         }
 

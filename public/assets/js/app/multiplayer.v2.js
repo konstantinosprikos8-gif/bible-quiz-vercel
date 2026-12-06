@@ -312,6 +312,8 @@
             const statePayload = {
                 status: this.online.status,
                 gameType: this.online.gameType === 'audio' ? 'audio' : 'classic',
+                teamsEnabled: this.online.gameType === 'audio' && !!this.online.teamsEnabled,
+                teamCount: this.online.gameType === 'audio' && this.online.teamsEnabled ? 2 : 0,
                 questionIds: this.activeQuestions.map(q => q.id),
                 currentQuestionIdx: this.currentQuestionIdx,
                 timeLimit: this.timeLimit,
@@ -377,6 +379,8 @@
                 const incomingRound = Number(msg.round) || 1;
                 const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
                 this.online.gameType = incomingGameType;
+                this.online.teamsEnabled = incomingGameType === 'audio' && msg.teamsEnabled === true;
+                this.online.teamCount = this.online.teamsEnabled ? 2 : 0;
                 this.refreshOnlineAudioStartButton?.();
                 const isNewRound = incomingRound > (Number(this.online.round) || 1);
                 if (isNewRound) {
@@ -498,6 +502,16 @@
             } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.online.status !== 'finished') {
                 const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
                 this.online.gameType = incomingGameType;
+                this.online.teamsEnabled = incomingGameType === 'audio' && msg.teamsEnabled === true;
+                this.online.teamCount = this.online.teamsEnabled ? 2 : 0;
+                if (this.online.teamsEnabled && msg.teamAssignments && typeof msg.teamAssignments === 'object') {
+                    for (const [playerId, teamId] of Object.entries(msg.teamAssignments)) {
+                        const member = this.online.playersMap.get(playerId);
+                        if (member && (teamId === 'A' || teamId === 'B')) member.teamId = teamId;
+                    }
+                } else if (!this.online.teamsEnabled) {
+                    this.online.playersMap.forEach(member => { member.teamId = null; });
+                }
                 this.online.status = 'playing';
                 this.refreshOnlineAudioStartButton?.();
                 if (this.online.isRestoring) {
@@ -612,6 +626,7 @@
                                 ${(this.currentView === 'game' || this.currentView === 'audio-quiz')
                                     ? (p.answeredQIdx === this.currentQuestionIdx ? (this.language === 'en' ? '✅ Answered' : '✅ Απάντησε') : (this.language === 'en' ? '⏳ Answering...' : '⏳ Απαντά...'))
                                     : (p.isHost ? (this.language === 'en' ? '👑 Host' : '👑 Δημιουργός') : (this.language === 'en' ? '🟢 Connected' : '🟢 Συνδεδεμένος'))}
+                                ${this.online.teamsEnabled && (p.teamId === 'A' || p.teamId === 'B') ? `<span class="ml-1 inline-flex px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-800">${this.language === 'en' ? 'Team' : 'Ομάδα'} ${p.teamId}</span>` : ''}
                             </div>
                         </div>
                     </div>
@@ -701,11 +716,29 @@
                 return;
             }
             this.sound.playClick();
-            const selected = source.slice();
-            for (let i = selected.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [selected[i], selected[j]] = [selected[j], selected[i]];
+
+            // Pick five unique recordings for each new match.
+            const selected = this.shuffleArray(source).slice(0, 5);
+            const teamMode = document.getElementById('online-audio-team-mode')?.value === 'teams';
+            const activePlayers = this.shuffleArray(this.getOnlineActivePlayersArray());
+            if (teamMode && activePlayers.length < 2) {
+                this.showToast(this.language === 'en' ? 'Team mode needs at least two connected players.' : 'Το ομαδικό παιχνίδι χρειάζεται τουλάχιστον δύο συνδεδεμένους παίκτες.', 'warning');
+                return;
             }
+
+            const teamAssignments = {};
+            this.online.playersMap.forEach(player => { player.teamId = null; });
+            if (teamMode) {
+                activePlayers.forEach((player, index) => {
+                    const teamId = index % 2 === 0 ? 'A' : 'B';
+                    teamAssignments[String(player.id)] = teamId;
+                    player.teamId = teamId;
+                    this.online.playersMap.set(player.id, player);
+                });
+            }
+            this.online.teamsEnabled = teamMode;
+            this.online.teamCount = teamMode ? 2 : 0;
+
             const questionIds = selected.map(question => `audio:${question.id}`);
             this.online.gameType = 'audio';
             this.online.status = 'playing';
@@ -733,6 +766,9 @@
             const started = await this.broadcastRoomEvent({
                 type: 'START_GAME',
                 gameType: 'audio',
+                teamsEnabled: teamMode,
+                teamCount: teamMode ? 2 : 0,
+                teamAssignments,
                 questionIds,
                 timeLimit: 25,
                 difficulty: 'all',
@@ -743,11 +779,12 @@
             if (!started) {
                 this.online.status = 'lobby';
                 this.online.gameType = 'classic';
+                this.online.teamsEnabled = false;
+                this.online.teamCount = 0;
                 this.refreshOnlineAudioStartButton?.();
                 this.showView('online-lobby');
                 return;
             }
-            // The same server transaction also updates retained room state.
             this.scheduleOnlineStart(questionIds, 25, 'all', 0, 'all', this.online.countdownUntil, false, 'audio');
             this.persistAppState();
         },
