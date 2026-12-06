@@ -253,8 +253,8 @@
                 </button>
             </div>
 
-            <!-- Εργαλεία: Προσωπική Μελέτη, Leaderboard, Διαχειριστής & Αρχείο -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Εργαλεία: Προσωπική Μελέτη, Leaderboard & Διαχειριστής -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <!-- Προσωπική Καθημερινή Μελέτη -->
                 <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
                     <div class="flex items-center gap-3.5">
@@ -301,21 +301,6 @@
                     </button>
                 </div>
 
-                <!-- Λήψη ή Αντιγραφή index.html -->
-                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-2xl shrink-0">
-                            📦
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-jw-navy text-sm sm:text-base">Αρχείο index.html</h3>
-                            <p class="text-xs text-jw-muted">Αντιγραφή ή λήψη για Netlify / GitHub.</p>
-                        </div>
-                    </div>
-                    <button type="button" onclick="app.openExportCodeModal()" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm transition active:scale-95">
-                        📋 Αντιγραφή / Λήψη
-                    </button>
-                </div>
             </div>
         </section>
 
@@ -878,34 +863,18 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- MODAL 4: ΑΝΤΙΓΡΑΦΗ / ΛΗΨΗ ΚΑΘΑΡΟΥ INDEX.HTML                        -->
-    <!-- =================================================================== -->
-    <div id="export-code-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-pop">
-            <div class="flex items-center justify-between gap-2">
-                <h3 class="font-extrabold text-lg text-jw-navy">📄 Έτοιμο Αρχείο Παιχνιδιού (index.html)</h3>
-                <button type="button" onclick="app.closeExportCodeModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-jw-navy font-bold">✕</button>
-            </div>
-            <div class="p-4 rounded-2xl bg-jw-light border border-jw-blue/20 text-xs sm:text-sm text-jw-navy space-y-1">
-                <p class="font-bold">Για ανέβασμα στο Netlify ή GitHub Pages:</p>
-                <p>1. Πατήστε <strong>«📋 Αντιγραφή Κώδικα (1 Κλικ)»</strong> ή <strong>«⬇️ Άμεση Λήψη»</strong>.</p>
-                <p>2. Αν το αντιγράψετε, επικολλήστε το στο Σημειωματάριο και αποθηκεύστε το ως <strong>index.html</strong>.</p>
-            </div>
-            <div class="flex flex-col sm:flex-row gap-2.5">
-                <button type="button" onclick="app.copyExportedHtml()" class="flex-1 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm transition active:scale-95">
-                    📋 Αντιγραφή Κώδικα (1 Κλικ)
-                </button>
-                <button type="button" onclick="app.triggerDirectBlobDownload()" class="py-3.5 px-5 rounded-2xl bg-jw-navy hover:bg-jw-blue text-white font-bold text-sm transition active:scale-95">
-                    ⬇️ Άμεση Λήψη
-                </button>
-            </div>
-            <textarea id="export-html-textarea" readonly="" rows="6" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px] text-slate-700 focus:outline-none"></textarea>
-        </div>
-    </div>
-
     <!-- TOAST NOTIFICATIONS -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Αντίστροφη μέτρηση πριν από κάθε online αγώνα -->
+    <div id="online-countdown-overlay" class="hidden fixed inset-0 z-[80] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-5" role="status" aria-live="assertive">
+        <div class="text-center text-white space-y-4">
+            <div class="text-sm sm:text-base font-extrabold tracking-[0.22em] uppercase text-blue-200">Ετοιμαστείτε!</div>
+            <div id="online-countdown-number" class="text-8xl sm:text-9xl font-black tabular-nums drop-shadow-2xl">3</div>
+            <div class="text-lg sm:text-2xl font-bold">Ο online αγώνας ξεκινά…</div>
+            <div class="text-sm text-slate-300">Καλή επιτυχία σε όλους τους παίκτες!</div>
+        </div>
+    </div>
 
     <!-- =================================================================== -->
     <!-- ΚΥΡΙΩΣ SCRIPT ΕΦΑΡΜΟΓΗΣ & ΒΑΣΗ ΒΙΒΛΙΚΩΝ ΕΡΩΤΗΣΕΩΝ             -->
@@ -972,7 +941,7 @@
                 const unsubRoom = onSnapshot(roomRef, snap => {
                     if (!snap.exists()) return;
                     const d = snap.data();
-                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
+                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
                 }, error => console.error('Room listener:', error));
                 const eventsRef = query(collection(this.db, 'rooms', roomCode, 'events'), orderBy('createdAt', 'desc'), limit(50));
                 let firstSnapshot = true;
@@ -986,6 +955,7 @@
             async updatePresence(roomCode, player) { return this.api('/api/room', { action: 'presence', roomCode, player }); },
             async publishRoomEvent(roomCode, payload) { return this.api('/api/room', { action: 'event', roomCode, payload }); },
             async leaveRoom(roomCode) { return this.api('/api/room', { action: 'leave', roomCode }); },
+            async rematchRoom(roomCode) { return this.api('/api/room', { action: 'rematch', roomCode }); },
             async fetchLeaderboard() {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
                 const token = await this.user.getIdToken();
@@ -1026,10 +996,6 @@
     </script>
 
     <script>
-        // Καταγραφή του αρχικού, πεντακάθαρου HTML πριν από οποιαδήποτε αλλαγή στο DOM
-        const PRISTINE_HEAD_HTML = document.head.innerHTML;
-        const PRISTINE_BODY_HTML = document.body.innerHTML;
-
         // =====================================================================
         // 1. ΚΑΤΑΣΚΕΥΑΣΤΗΣ ΒΙΒΛΙΚΩΝ ΕΡΩΤΗΣΕΩΝ (JW.ORG / ΜΝΚ)
         // =====================================================================
@@ -2000,6 +1966,39 @@
         // =====================================================================
         // 4. ΚΥΡΙΩΣ ΕΦΑΡΜΟΓΗ ΚΟΥΙΖ (BIBLE QUIZ APP)
         // =====================================================================
+        // Σταθερό αναγνωριστικό συσκευής ώστε ο ίδιος παίκτης να αναγνωρίζεται μετά από ανανέωση.
+        function getPersistentOnlinePlayerId() {
+            const key = 'jw_bible_quiz_online_player_id_v1';
+            try {
+                let id = localStorage.getItem(key);
+                if (!id) {
+                    id = 'u_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
+                    localStorage.setItem(key, id);
+                }
+                return id;
+            } catch (_) {
+                return 'u_' + Math.random().toString(36).slice(2, 14);
+            }
+        }
+
+        // Μία, ενιαία συμβουλή μελέτης ανά παίκτη, βασισμένη στη δική του επίδοση.
+        function getBibleQuizPerformanceQuoteForPlayer(correct, total) {
+            const totalCount = Math.max(0, Number(total) || 0);
+            const correctCount = Math.max(0, Math.min(totalCount, Number(correct) || 0));
+            const accuracy = totalCount ? Math.round((correctCount / totalCount) * 100) : 0;
+            let quote;
+            if (accuracy >= 90) {
+                quote = 'Εξαιρετική επίδοση! Συνέχισε με πιο απαιτητικές ερωτήσεις και εμβάθυνε στις βιβλικές παραπομπές.';
+            } else if (accuracy >= 70) {
+                quote = 'Έχεις καλή βάση. Επανάλαβε κυρίως τα εδάφια των ερωτήσεων που έχασες.';
+            } else if (accuracy >= 50) {
+                quote = 'Δώσε λίγο περισσότερο χρόνο στα βιβλία και στα κεφάλαια που σε δυσκόλεψαν.';
+            } else {
+                quote = 'Ξεκίνα με μικρές ενότητες, διάβασε τις σχετικές παραπομπές και δοκίμασε ξανά.';
+            }
+            return { accuracy, quote };
+        }
+
         class BibleQuizApp {
             constructor() {
                 this.sound = new SoundEffects();
@@ -2056,19 +2055,29 @@
                 this.timerInterval = null;
                 this.timeLeft = 25;
                 this.hasAnsweredCurrent = false;
+                this.lastAnswerIdx = null;
+                this.timerResumeSeconds = null;
                 this.lifelines = { fifty: false, hint: false, swap: false };
 
                 // =============================================================
                 // MULTI-CLOUD REAL-TIME ENGINE (ONLINE ΔΩΜΑΤΙΑ & LEADERBOARD)
                 // =============================================================
                 this.online = {
-                    myId: 'u_' + Math.random().toString(36).slice(2, 10),
+                    myId: getPersistentOnlinePlayerId(),
                     myName: '',
                     myAvatar: '🦁',
                     roomCode: null,
                     isHost: false,
                     status: 'lobby', // 'lobby' | 'playing' | 'finished'
                     category: 'all',
+                    round: 1,
+                    countdownUntil: 0,
+                    countdownTimer: null,
+                    countdownTimeout: null,
+                    countdownKey: null,
+                    startedMatchKey: null,
+                    isRestoring: false,
+                    restoreView: null,
                     advancing: false,
                     advanceRequestInFlight: false,
                     finishHandled: false,
@@ -2090,7 +2099,165 @@
                     fbUnsubLb: null
                 };
 
+                this._restoredSession = null;
+                this.restoreSavedSession();
                 this.init();
+            }
+
+            restoreSavedSession() {
+                try {
+                    const raw = localStorage.getItem('jw_bible_quiz_session_v2');
+                    if (!raw) return;
+                    const saved = JSON.parse(raw);
+                    if (!saved || saved.version !== 2 || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > 7 * 24 * 60 * 60 * 1000) return;
+                    const allowedViews = new Set(['home', 'setup', 'online-lobby', 'game', 'results']);
+                    if (['solo', 'local', 'online'].includes(saved.mode)) this.mode = saved.mode;
+                    if (['all', 'easy', 'medium', 'hard'].includes(saved.selectedDifficulty)) this.selectedDifficulty = saved.selectedDifficulty;
+                    if (Array.isArray(saved.selectedCategories)) {
+                        const valid = saved.selectedCategories.filter(x => this.categories.includes(x));
+                        this.selectedCategories = new Set(valid.length ? valid : this.categories);
+                    }
+                    if (Number.isFinite(saved.questionCount)) this.questionCount = Math.max(1, Math.min(1981, Math.round(saved.questionCount)));
+                    if (Number.isFinite(saved.timeLimit)) this.timeLimit = Math.max(5, Math.min(120, Math.round(saved.timeLimit)));
+                    if (Array.isArray(saved.localPlayers) && saved.localPlayers.length) this.localPlayers = saved.localPlayers.slice(0, 8);
+                    if (saved.soloPlayer && typeof saved.soloPlayer === 'object') this.soloPlayer = saved.soloPlayer;
+                    if (Number.isFinite(saved.gamesPlayed)) this.gamesPlayed = Math.max(0, Math.round(saved.gamesPlayed));
+                    if (Number.isFinite(saved.soloRecord)) this.soloRecord = Math.max(0, Math.round(saved.soloRecord));
+                    const byId = new Map(this.getAllQuestions().map(q => [String(q.id), q]));
+                    if (Array.isArray(saved.activeQuestionIds)) this.activeQuestions = saved.activeQuestionIds.map(id => byId.get(String(id))).filter(Boolean);
+                    if (Array.isArray(saved.unusedQuestionIds)) this.unusedQuestionPool = saved.unusedQuestionIds.map(id => byId.get(String(id))).filter(Boolean);
+                    if (Number.isFinite(saved.currentQuestionIdx)) this.currentQuestionIdx = Math.max(0, Math.min(this.activeQuestions.length, Math.round(saved.currentQuestionIdx)));
+                    if (Number.isFinite(saved.currentTurnPlayerIdx)) this.currentTurnPlayerIdx = Math.max(0, saved.currentTurnPlayerIdx);
+                    const elapsedSinceSave = Math.max(0, Math.floor((Date.now() - saved.savedAt) / 1000));
+                    const savedTimeLeft = Number.isFinite(saved.timeLeft) ? saved.timeLeft : this.timeLimit;
+                    this.timeLeft = Math.max(0, Math.min(this.timeLimit, savedTimeLeft - (saved.hasAnsweredCurrent ? 0 : elapsedSinceSave)));
+                    this.timerResumeSeconds = this.timeLeft;
+                    this.hasAnsweredCurrent = !!saved.hasAnsweredCurrent;
+                    this.lastAnswerIdx = Number.isInteger(saved.lastAnswerIdx) ? saved.lastAnswerIdx : null;
+                    if (saved.lifelines && typeof saved.lifelines === 'object') this.lifelines = { fifty: !!saved.lifelines.fifty, hint: !!saved.lifelines.hint, swap: !!saved.lifelines.swap };
+                    if (Array.isArray(saved.studyAnswers)) this.studyAnswers = saved.studyAnswers.slice(-2000);
+                    this.studyMatchId = typeof saved.studyMatchId === 'string' ? saved.studyMatchId : null;
+                    this.studyMode = ['solo', 'online'].includes(saved.studyMode) ? saved.studyMode : null;
+                    this.studySaved = !!saved.studySaved;
+                    if (saved.online && typeof saved.online === 'object') {
+                        this.online.myId = typeof saved.online.myId === 'string' ? saved.online.myId : this.online.myId;
+                        this.online.myName = String(saved.online.myName || '').slice(0, 20);
+                        this.online.myAvatar = String(saved.online.myAvatar || '🦁').slice(0, 8);
+                        this.online.roomCode = /^\d{4}$/.test(String(saved.online.roomCode || '')) ? String(saved.online.roomCode) : null;
+                        this.online.isHost = !!saved.online.isHost;
+                        this.online.category = String(saved.online.category || 'all');
+                        this.online.round = Number.isInteger(saved.online.round) ? Math.max(1, saved.online.round) : 1;
+                        if (Array.isArray(saved.online.players)) this.online.playersMap = new Map(saved.online.players.filter(row => Array.isArray(row) && row.length === 2));
+                    }
+                    this.currentView = allowedViews.has(saved.currentView) ? saved.currentView : 'home';
+                    this._restoredSession = saved;
+                } catch (error) {
+                    console.warn('Δεν ήταν δυνατή η επαναφορά της προηγούμενης συνεδρίας:', error);
+                }
+            }
+
+            persistAppState() {
+                try {
+                    const snapshot = {
+                        version: 2,
+                        savedAt: Date.now(),
+                        currentView: this.currentView,
+                        scrollY: Math.max(0, window.scrollY || 0),
+                        mode: this.mode,
+                        selectedDifficulty: this.selectedDifficulty,
+                        selectedCategories: Array.from(this.selectedCategories || []),
+                        questionCount: this.questionCount,
+                        timeLimit: this.timeLimit,
+                        localPlayers: this.localPlayers,
+                        soloPlayer: this.soloPlayer || null,
+                        gamesPlayed: this.gamesPlayed,
+                        soloRecord: this.soloRecord,
+                        activeQuestionIds: this.activeQuestions.map(q => q.id),
+                        unusedQuestionIds: this.unusedQuestionPool.map(q => q.id),
+                        currentQuestionIdx: this.currentQuestionIdx,
+                        currentTurnPlayerIdx: this.currentTurnPlayerIdx,
+                        timeLeft: this.timeLeft,
+                        hasAnsweredCurrent: this.hasAnsweredCurrent,
+                        lastAnswerIdx: this.lastAnswerIdx,
+                        lifelines: this.lifelines,
+                        studyAnswers: (this.studyAnswers || []).slice(-2000),
+                        studyMatchId: this.studyMatchId,
+                        studyMode: this.studyMode,
+                        studySaved: this.studySaved,
+                        online: {
+                            myId: this.online.myId,
+                            myName: this.online.myName,
+                            myAvatar: this.online.myAvatar,
+                            roomCode: this.online.roomCode,
+                            isHost: this.online.isHost,
+                            category: this.online.category,
+                            round: this.online.round,
+                            players: Array.from(this.online.playersMap.entries())
+                        }
+                    };
+                    localStorage.setItem('jw_bible_quiz_session_v2', JSON.stringify(snapshot));
+                } catch (error) {
+                    console.warn('Δεν ήταν δυνατή η αποθήκευση της προόδου:', error);
+                }
+            }
+
+            async restoreOnlineRoomSession() {
+                const saved = this._restoredSession?.online;
+                if (!saved?.roomCode || !window.__JW_CLOUD_BRIDGE__?.enabled) return false;
+                const roomCode = saved.roomCode;
+                this.mode = 'online';
+                this.online.roomCode = roomCode;
+                this.online.isHost = !!saved.isHost;
+                this.online.status = 'lobby';
+                this.online.isRestoring = true;
+                this.online.restoreView = this._restoredSession.currentView || 'online-lobby';
+                this.online.myName = String(saved.myName || this.online.playersMap.get(this.online.myId)?.name || 'Παίκτης').slice(0, 20);
+                const me = {
+                    ...(this.online.playersMap.get(this.online.myId) || {}),
+                    id: this.online.myId,
+                    name: this.online.myName,
+                    avatar: this.online.myAvatar,
+                    isHost: this.online.isHost,
+                    lastSeen: Date.now()
+                };
+                this.online.playersMap.set(me.id, me);
+                try {
+                    await window.__JW_CLOUD_BRIDGE__.joinRoom(roomCode, this.online.isHost, me);
+                } catch (error) {
+                    this.online.isRestoring = false;
+                    this.online.roomCode = null;
+                    this.online.playersMap.clear();
+                    this.showToast(error.message || 'Δεν ήταν δυνατή η επανασύνδεση στο προηγούμενο δωμάτιο.', 'warning');
+                    return false;
+                }
+                document.getElementById('online-entry-box')?.classList.add('hidden');
+                document.getElementById('online-room-box')?.classList.remove('hidden');
+                document.getElementById('online-display-code').textContent = roomCode;
+                document.getElementById('online-host-controls')?.classList.toggle('hidden', !this.online.isHost);
+                document.getElementById('online-guest-waiting')?.classList.toggle('hidden', this.online.isHost);
+                this.renderOnlinePlayersList();
+                this.showView('online-lobby', { keepScroll: true });
+                this.connectMultiCloudRoom(roomCode);
+                this.persistAppState();
+                return true;
+            }
+
+            restoreNonOnlineSessionView() {
+                if (!this._restoredSession || this.mode === 'online') return false;
+                const view = this._restoredSession.currentView || 'home';
+                if (view === 'game' && this.activeQuestions.length) {
+                    this.showView('game', { keepScroll: true });
+                    this.renderCurrentQuestion({ restore: true });
+                } else if (view === 'results' && this.activeQuestions.length) {
+                    this.finishGame({ restore: true });
+                } else if (view === 'setup') {
+                    this.showView('setup', { keepScroll: true });
+                } else {
+                    this.showView('home', { keepScroll: true });
+                }
+                const scrollY = Number(this._restoredSession.scrollY) || 0;
+                setTimeout(() => window.scrollTo({ top: scrollY, behavior: 'auto' }), 100);
+                return true;
             }
 
             async init() {
@@ -2100,36 +2267,50 @@
                 this.renderSetupControls();
                 this.renderOnlineAvatarPicker();
                 this.bindKeyboardShortcuts();
+                window.addEventListener('beforeunload', () => this.persistAppState());
 
-                // Εκκίνηση Firebase Cloud Bridge (αν παρέχεται) + Global Leaderboard Cloud Sync
+                // Εκκίνηση Firebase Cloud Bridge + συγχρονισμός κατάταξης.
+                let cloudReady = false;
                 if (window.__JW_CLOUD_BRIDGE__) {
-                    const ok = await window.__JW_CLOUD_BRIDGE__.init();
-                    if (ok) {
+                    cloudReady = await window.__JW_CLOUD_BRIDGE__.init();
+                    if (cloudReady) {
                         this.leaderboard.fbUnsubLb = window.__JW_CLOUD_BRIDGE__.subscribeLeaderboard((cloudList) => {
                             this.mergeLeaderboardEntries(cloudList);
                         });
                     }
                 }
-                // Το παλιό δημόσιο MQTT leaderboard απενεργοποιήθηκε:
-                // retained μηνύματα από οποιονδήποτε μπορούσαν να εμφανίσουν ψεύτικα ονόματα.
 
-                // Αυτόματη συμπλήρωση κωδικού δωματίου από σύνδεσμο πρόσκλησης (?room=XXXX)
-                try {
-                    const params = new URLSearchParams(window.location.search);
-                    const roomParam = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
+                // Επαναφορά online δωματίου με το ίδιο αναγνωριστικό παίκτη μετά από F5.
+                const params = new URLSearchParams(window.location.search);
+                const roomParam = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
+                const savedRoom = this._restoredSession?.online?.roomCode || null;
+                let resumedOnline = false;
+                if (cloudReady && savedRoom && (!roomParam || roomParam === savedRoom)) {
+                    resumedOnline = await this.restoreOnlineRoomSession();
+                }
+
+                if (!resumedOnline) {
+                    this.restoreNonOnlineSessionView();
                     if (roomParam.length === 4) {
                         this.selectMode('online');
                         const joinInput = document.getElementById('online-join-code');
                         if (joinInput) joinInput.value = roomParam;
                         this.showToast(`Συμπληρώθηκε ο κωδικός δωματίου ${roomParam}! Γράψτε το όνομά σας και πατήστε Είσοδος.`, 'info');
                     }
-                } catch (_) {}
+                }
+
+                // Το παλιό δημόσιο MQTT leaderboard έχει απενεργοποιηθεί· τα δεδομένα έρχονται από Firestore.
+                this.persistAppState();
+                if (this._restoredSession && !resumedOnline) {
+                    const scrollY = Number(this._restoredSession.scrollY) || 0;
+                    setTimeout(() => window.scrollTo({ top: scrollY, behavior: 'auto' }), 120);
+                }
             }
 
             // =================================================================
             // ΠΛΟΗΓΗΣΗ & ΓΕΝΙΚΑ ΒΟΗΘΗΤΙΚΑ
             // =================================================================
-            showView(viewName) {
+            showView(viewName, options = {}) {
                 this.currentView = viewName;
                 const views = ['home', 'setup', 'online-lobby', 'game', 'results'];
                 views.forEach(v => {
@@ -2138,7 +2319,8 @@
                 });
                 const homeBtn = document.getElementById('btn-home-nav');
                 if (homeBtn) homeBtn.classList.toggle('hidden', viewName === 'home');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (!options.keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
+                this.persistAppState();
             }
 
             confirmGoHome() {
@@ -2293,6 +2475,7 @@
                 this.sound.playClick();
                 this.selectedDifficulty = diffKey;
                 this.renderSetupControls();
+                this.persistAppState();
             }
 
             renderSetupControls() {
@@ -2716,16 +2899,22 @@
 
                 this.showView('game');
                 this.renderCurrentQuestion();
+                this.persistAppState();
             }
 
-            renderCurrentQuestion() {
+            renderCurrentQuestion(options = {}) {
                 const q = this.activeQuestions[this.currentQuestionIdx];
                 if (!q) {
                     this.finishGame();
                     return;
                 }
 
-                this.hasAnsweredCurrent = false;
+                const restoreAnswered = !!options.restore && this.hasAnsweredCurrent;
+                const restoredAnswerIdx = this.lastAnswerIdx;
+                if (!restoreAnswered) {
+                    this.hasAnsweredCurrent = false;
+                    this.lastAnswerIdx = null;
+                }
 
                 // Πρόοδος & Μπάρα
                 const total = this.activeQuestions.length;
@@ -2808,7 +2997,48 @@
                     </button>
                 `).join('');
 
-                this.startTimer();
+                if (restoreAnswered) {
+                    this.restoreAnsweredQuestionUI(restoredAnswerIdx);
+                } else {
+                    this.startTimer(options.restore ? this.timerResumeSeconds : null);
+                }
+                this.timerResumeSeconds = null;
+                this.persistAppState();
+            }
+
+            restoreAnsweredQuestionUI(selectedIdx) {
+                const q = this.activeQuestions[this.currentQuestionIdx];
+                if (!q) return;
+                this.stopTimer();
+                this.hasAnsweredCurrent = true;
+                const isCorrect = selectedIdx === q.correct;
+                for (let i = 0; i < 4; i++) {
+                    const btn = document.getElementById(`opt-btn-${i}`);
+                    if (!btn) continue;
+                    btn.disabled = true;
+                    btn.classList.remove('hover:border-jw-blue', 'hover:bg-jw-light/50');
+                    if (i === q.correct) btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+                    else if (i === selectedIdx && !isCorrect) btn.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-900');
+                    else btn.classList.add('opacity-55');
+                }
+                const fbBox = document.getElementById('game-feedback-box');
+                fbBox.classList.remove('hidden', 'border-emerald-300', 'bg-emerald-50/70', 'border-rose-300', 'bg-rose-50/70');
+                fbBox.classList.add(isCorrect ? 'border-emerald-300' : 'border-rose-300', isCorrect ? 'bg-emerald-50/70' : 'bg-rose-50/70');
+                document.getElementById('game-feedback-icon').textContent = isCorrect ? '🎉' : '📖';
+                document.getElementById('game-feedback-title').textContent = isCorrect ? 'Η σωστή απάντηση καταγράφηκε.' : 'Δείτε τη σωστή απάντηση:';
+                document.getElementById('game-feedback-ref').textContent = `📖 ${q.reference || 'Βιβλική αναφορά'}`;
+                document.getElementById('game-feedback-explanation').textContent = q.explanation || `Η σωστή απάντηση είναι: ${q.options[q.correct]}.`;
+                const nextBtn = document.getElementById('btn-next-question');
+                const waitStatus = document.getElementById('game-online-wait-status');
+                if (this.mode === 'online') {
+                    nextBtn.classList.add('hidden');
+                    waitStatus.classList.remove('hidden');
+                    waitStatus.textContent = 'Η απάντησή σου έχει διατηρηθεί. Περιμένουμε τους υπόλοιπους παίκτες…';
+                } else {
+                    waitStatus.classList.add('hidden');
+                    nextBtn.classList.remove('hidden');
+                    nextBtn.textContent = this.currentQuestionIdx + 1 >= this.activeQuestions.length ? '🏆 Δείτε τα Αποτελέσματα →' : 'Επόμενη Ερώτηση →';
+                }
             }
 
             getOnlinePlayersArray() {
@@ -2857,7 +3087,7 @@
                 }).join('');
             }
 
-            startTimer() {
+            startTimer(resumeSeconds = null) {
                 this.stopTimer();
                 const timerBox = document.getElementById('game-timer-box');
                 const timerText = document.getElementById('game-timer-text');
@@ -2876,7 +3106,7 @@
                 timerBar.classList.remove('bg-rose-500', 'bg-amber-500');
                 timerBar.classList.add('bg-emerald-500');
 
-                this.timeLeft = this.timeLimit;
+                this.timeLeft = Number.isFinite(resumeSeconds) ? Math.max(1, Math.min(this.timeLimit, Math.round(resumeSeconds))) : this.timeLimit;
                 timerText.textContent = `${this.timeLeft}δ`;
                 timerBar.style.width = '100%';
 
@@ -2885,6 +3115,7 @@
                     const pct = Math.max(0, (this.timeLeft / this.timeLimit) * 100);
                     timerText.textContent = `${Math.max(0, this.timeLeft)}δ`;
                     timerBar.style.width = `${pct}%`;
+                    this.persistAppState();
 
                     if (this.timeLeft <= 5 && this.timeLeft > 0) {
                         timerBox.classList.remove('bg-jw-light', 'text-jw-navy');
@@ -2959,6 +3190,7 @@
             submitAnswer(selectedIdx) {
                 if (this.hasAnsweredCurrent) return;
                 this.hasAnsweredCurrent = true;
+                this.lastAnswerIdx = Number.isInteger(selectedIdx) ? selectedIdx : -1;
                 this.stopTimer();
 
                 const q = this.activeQuestions[this.currentQuestionIdx];
@@ -3051,6 +3283,7 @@
 
                 const nextBtn = document.getElementById('btn-next-question');
                 const waitStatus = document.getElementById('game-online-wait-status');
+                this.persistAppState();
 
                 if (this.mode === 'online') {
                     nextBtn.classList.add('hidden');
@@ -3148,7 +3381,7 @@
             // =================================================================
             // 7. ΟΛΟΚΛΗΡΩΣΗ ΠΑΙΧΝΙΔΙΟΥ & ΔΗΜΟΣΙΕΥΣΗ ΣΤΟ ΠΑΓΚΟΣΜΙΟ LEADERBOARD
             // =================================================================
-            finishGame() {
+            finishGame(options = {}) {
                 // Firebase may deliver FINISH_GAME more than once (event + room state).
                 // Render results and play end effects only once per game.
                 if (this.online && this.mode === 'online') {
@@ -3157,11 +3390,12 @@
                     this.online.status = 'finished';
                 }
                 this.stopTimer();
-                this.sound.playFinish();
-                this.confetti.launch();
-
-                if (['solo', 'online'].includes(this.studyMode)) this.savePersonalStudyMatch();
-                this.gamesPlayed += 1;
+                if (!options.restore) {
+                    this.sound.playFinish();
+                    this.confetti.launch();
+                    this.gamesPlayed += 1;
+                }
+                if (['solo', 'online'].includes(this.studyMode) && !this.studySaved) this.savePersonalStudyMatch();
 
                 let ranking = [];
                 if (this.mode === 'solo') {
@@ -3194,6 +3428,7 @@
                         submitBox.classList.add('hidden');
                     }
 
+                    const guidance = getBibleQuizPerformanceQuoteForPlayer(p.correct, totalQ);
                     podiumEl.innerHTML = `
                         <div class="p-5 rounded-3xl bg-jw-goldLight border-2 border-jw-gold/40 flex items-center justify-between">
                             <div class="flex items-center gap-3.5">
@@ -3201,6 +3436,7 @@
                                 <div>
                                     <div class="font-black text-lg text-jw-navy">Τελική Βαθμολογία</div>
                                     <div class="text-xs font-bold text-amber-800">Ακρίβεια: ${accuracy}% • Δυσκολία: ${(this.difficultyMeta[this.selectedDifficulty]?.short) || 'Όλα'}</div>
+                                    <div class="mt-2 text-xs font-semibold text-amber-900">${guidance.quote}</div>
                                 </div>
                             </div>
                             <div class="text-2xl sm:text-3xl font-black text-jw-navy">${p.score} π.</div>
@@ -3234,11 +3470,7 @@
                                 <div>
                                     <div class="font-extrabold text-jw-navy text-sm sm:text-base">${p.name}</div>
                                     <div class="text-xs text-jw-muted">${p.correct} σωστές απαντήσεις</div>
-<div class="text-xs font-semibold text-amber-700 mt-1">
-    ${typeof getBibleQuizPerformanceQuote === 'function'
-        ? getBibleQuizPerformanceQuote(p.correct, this.activeQuestions.length).quote
-        : ''}
-</div>
+<div class="text-xs font-semibold text-amber-700 mt-1">${getBibleQuizPerformanceQuoteForPlayer(p.correct, this.activeQuestions.length).quote}</div>
                                 </div>
                             </div>
                             <div class="text-lg sm:text-xl font-black text-jw-navy">${p.score} π.</div>
@@ -3251,9 +3483,6 @@
                 const me = this.getCurrentActivePlayer() || ranking[0];
 		
                 const totalQ = this.activeQuestions.length;
-const performanceQuote = me && typeof getBibleQuizPerformanceQuote === 'function'
-    ? getBibleQuizPerformanceQuote(me.correct, totalQ)
-    : null;
                 statsGrid.innerHTML = `
                     <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                         <div class="text-[11px] font-bold text-jw-muted">ΕΡΩΤΗΣΕΙΣ</div>
@@ -3272,15 +3501,6 @@ const performanceQuote = me && typeof getBibleQuizPerformanceQuote === 'function
                         <div class="text-sm font-black text-jw-navy">${(this.difficultyMeta[this.selectedDifficulty]?.short) || 'Όλα'}</div>
                     </div>
                 `;
-if (performanceQuote) {
-    statsGrid.insertAdjacentHTML('beforeend', `
-        <div class="col-span-full p-4 mt-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
-            <div class="text-2xl mb-2">📖</div>
-            <div class="font-extrabold text-jw-navy">${performanceQuote.quote}</div>
-            <div class="text-xs font-bold text-jw-muted mt-2">Επίδοση: ${performanceQuote.accuracy}%</div>
-        </div>
-    `);
-}
                 this.showView('results');
             }
 
@@ -3331,18 +3551,108 @@ if (performanceQuote) {
                 this.refreshLeaderboard(true);
             }
 
-            playAgainSameSettings() {
+            async playAgainSameSettings() {
                 this.sound.playClick();
                 if (this.mode === 'online') {
-                    this.showView('online-lobby');
+                    await this.rematchOnlineRoom();
                 } else {
                     this.startLocalOrSoloGame();
+                }
+            }
+
+            async rematchOnlineRoom() {
+                if (!this.online.roomCode) {
+                    this.showToast('Το δωμάτιο δεν είναι πλέον συνδεδεμένο.', 'warning');
+                    return;
+                }
+                if (!this.online.isHost) {
+                    this.showToast('Περιμένετε τον δημιουργό του δωματίου να ξεκινήσει τον επόμενο αγώνα. Παραμένετε συνδεδεμένοι.', 'info');
+                    return;
+                }
+                if (!window.__JW_CLOUD_BRIDGE__?.enabled) {
+                    this.showToast('Δεν υπάρχει σύνδεση με το Firebase. Δεν έγινε επανεκκίνηση του δωματίου.', 'warning');
+                    return;
+                }
+                try {
+                    const result = await window.__JW_CLOUD_BRIDGE__.rematchRoom(this.online.roomCode);
+                    this.online.round = Number(result.round) || (this.online.round + 1);
+                    this.online.status = 'lobby';
+                    this.online.finishHandled = false;
+                    this.online.startedMatchKey = null;
+                    this.online.countdownKey = null;
+                    this.online.countdownUntil = 0;
+                    this.online.playersMap.forEach(p => {
+                        p.score = 0; p.streak = 0; p.correct = 0; p.answeredQIdx = -1;
+                    });
+                    this.activeQuestions = [];
+                    this.currentQuestionIdx = 0;
+                    this.studyAnswers = [];
+                    this.studyMatchId = null;
+                    this.studyMode = null;
+                    this.studySaveStarted = false;
+                    this.studySaved = false;
+                    this.studySavePromise = null;
+                    this.hasAnsweredCurrent = false;
+                    this.lastAnswerIdx = null;
+                    this.showView('online-lobby');
+                    this.renderOnlinePlayersList();
+                    this.persistAppState();
+                    this.showToast('🔄 Νέος γύρος! Οι παίκτες παραμένουν στο ίδιο δωμάτιο.', 'success');
+                } catch (error) {
+                    this.showToast(error.message || 'Δεν ήταν δυνατή η επανεκκίνηση του online δωματίου.', 'warning');
                 }
             }
 
             // =================================================================
             // 8. ONLINE ΔΩΜΑΤΙΟ (MULTI-BROKER WSS MQTT + RETAINED STATE + FB)
             // =================================================================
+            hideOnlineCountdown() {
+                if (this.online.countdownTimer) clearInterval(this.online.countdownTimer);
+                if (this.online.countdownTimeout) clearTimeout(this.online.countdownTimeout);
+                this.online.countdownTimer = null;
+                this.online.countdownTimeout = null;
+                this.online.countdownKey = null;
+                document.getElementById('online-countdown-overlay')?.classList.add('hidden');
+            }
+
+            getOnlineMatchKey(questionIds) {
+                return `${this.online.roomCode || 'room'}:${this.online.round || 1}:${(questionIds || []).map(String).join(',')}`;
+            }
+
+            scheduleOnlineStart(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all', countdownUntil = 0, immediate = false) {
+                if (!Array.isArray(questionIds) || !questionIds.length) return;
+                const key = this.getOnlineMatchKey(questionIds);
+                if (this.online.startedMatchKey === key || this.online.countdownKey === key) return;
+                this.hideOnlineCountdown();
+                this.online.countdownKey = key;
+                const suppliedStart = Number(countdownUntil);
+                const startAt = immediate ? Date.now() : (Number.isFinite(suppliedStart) && suppliedStart > 0 ? suppliedStart : Date.now() + 3000);
+                const finishStart = () => {
+                    if (this.online.countdownKey !== key) return;
+                    this.online.countdownKey = null;
+                    this.online.startedMatchKey = key;
+                    this.online.countdownTimer = null;
+                    this.online.countdownTimeout = null;
+                    document.getElementById('online-countdown-overlay')?.classList.add('hidden');
+                    this.startOnlineGameFromIds(questionIds, timeLimit, difficulty, startIdx, category);
+                };
+                const remaining = Math.max(0, startAt - Date.now());
+                if (remaining > 0) {
+                    const overlay = document.getElementById('online-countdown-overlay');
+                    const numberEl = document.getElementById('online-countdown-number');
+                    overlay?.classList.remove('hidden');
+                    const updateNumber = () => {
+                        const seconds = Math.max(1, Math.min(3, Math.ceil((startAt - Date.now()) / 1000)));
+                        if (numberEl) numberEl.textContent = String(seconds);
+                    };
+                    updateNumber();
+                    this.online.countdownTimer = setInterval(updateNumber, 100);
+                    this.online.countdownTimeout = setTimeout(finishStart, remaining);
+                } else {
+                    finishStart();
+                }
+            }
+
             renderOnlineAvatarPicker() {
                 const container = document.getElementById('online-player-avatar-picker');
                 if (!container) return;
@@ -3399,6 +3709,9 @@ if (performanceQuote) {
                 this.online.roomCode = roomCode;
                 this.online.isHost = isHost;
                 this.online.status = 'lobby';
+                this.online.round = Math.max(1, this.online.round || 1);
+                this.online.startedMatchKey = null;
+                this.online.countdownUntil = 0;
                 this.online.myName = playerName;
                 this.online.playersMap.clear();
                 this.online.seenMsgIds.clear();
@@ -3433,6 +3746,7 @@ if (performanceQuote) {
 
                 this.renderOnlinePlayersList();
                 this.connectMultiCloudRoom(roomCode);
+                this.persistAppState();
             }
 
             connectMultiCloudRoom(roomCode) {
@@ -3489,7 +3803,9 @@ if (performanceQuote) {
                     currentQuestionIdx: this.currentQuestionIdx,
                     timeLimit: this.timeLimit,
                     difficulty: this.selectedDifficulty,
-                    category: this.online.category || 'all'
+                    category: this.online.category || 'all',
+                    round: this.online.round || 1,
+                    countdownUntil: this.online.countdownUntil || 0
                 };
                 try {
                     await window.__JW_CLOUD_BRIDGE__.writeRoom(this.online.roomCode, statePayload);
@@ -3541,21 +3857,44 @@ if (performanceQuote) {
                         }
                         this.renderOnlinePlayersList();
                         if (this.currentView === 'game') this.renderScoreboardStrip();
+                        this.persistAppState();
                     }
                 } else if (msg.type === 'ROOM_STATE') {
+                    const incomingRound = Number(msg.round) || 1;
+                    const isNewRound = incomingRound > (Number(this.online.round) || 1);
+                    if (isNewRound) {
+                        this.hideOnlineCountdown();
+                        this.online.round = incomingRound;
+                        this.online.finishHandled = false;
+                        this.online.startedMatchKey = null;
+                        this.online.status = 'lobby';
+                        this.online.countdownUntil = 0;
+                        this.activeQuestions = [];
+                        this.unusedQuestionPool = [];
+                        this.currentQuestionIdx = 0;
+                        this.hasAnsweredCurrent = false;
+                        this.lastAnswerIdx = null;
+                        this.studyAnswers = [];
+                        this.studyMatchId = null;
+                        this.studyMode = null;
+                        this.studySaveStarted = false;
+                        this.studySaved = false;
+                        this.studySavePromise = null;
+                        if (this.currentView === 'results' || this.currentView === 'game') this.showView('online-lobby');
+                    } else {
+                        this.online.round = incomingRound;
+                    }
+
                     if (Array.isArray(msg.players)) {
-                        const remoteIds = new Set();
+                        const authoritativePlayers = new Map();
                         for (const p of msg.players) {
-                            if (p && p.id && p.id !== this.online.myId) {
-                                remoteIds.add(p.id);
+                            if (p && p.id) {
                                 const prev = this.online.playersMap.get(p.id) || {};
-                                this.online.playersMap.set(p.id, { ...prev, ...p });
+                                authoritativePlayers.set(p.id, { ...prev, ...p });
                             }
                         }
-                        // Firestore room state is the roster authority; remove players who left.
-                        for (const id of this.online.playersMap.keys()) {
-                            if (id !== this.online.myId && !remoteIds.has(id)) this.online.playersMap.delete(id);
-                        }
+                        this.online.playersMap = authoritativePlayers;
+                        // The room document is authoritative, including the local player's score.
                         this.renderOnlinePlayersList();
                         if (this.currentView === 'game') this.renderScoreboardStrip();
                     }
@@ -3563,8 +3902,20 @@ if (performanceQuote) {
                     const stateIdx = Number.isInteger(msg.currentQuestionIdx) ? msg.currentQuestionIdx : 0;
                     if (msg.status === 'playing' && Array.isArray(msg.questionIds) && msg.questionIds.length > 0) {
                         this.online.status = 'playing';
-                        if (this.currentView !== 'game') {
-                            this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all');
+                        this.online.countdownUntil = Number(msg.countdownUntil) || 0;
+                        if (this.online.isRestoring) {
+                            const savedIdx = Number(this._restoredSession?.currentQuestionIdx);
+                            if (Number.isInteger(savedIdx) && savedIdx !== stateIdx) {
+                                this.hasAnsweredCurrent = false;
+                                this.lastAnswerIdx = null;
+                                this.timerResumeSeconds = Number(msg.timeLimit) || 25;
+                            }
+                            this.online.isRestoring = false;
+                            const key = this.getOnlineMatchKey(msg.questionIds);
+                            this.online.startedMatchKey = key;
+                            this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
+                        } else if (this.currentView !== 'game') {
+                            this.scheduleOnlineStart(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', msg.countdownUntil);
                         } else if (stateIdx > this.currentQuestionIdx && stateIdx < this.activeQuestions.length) {
                             // Recover a missed NEXT_QUESTION event from the authoritative room document.
                             this.currentQuestionIdx = stateIdx;
@@ -3573,32 +3924,46 @@ if (performanceQuote) {
                         } else if (this.currentView === 'game') {
                             this.renderScoreboardStrip();
                         }
+                        this.maybeAdvanceOnlineQuestion();
                     } else if (msg.status === 'finished') {
                         this.online.status = 'finished';
-                        if (this.mode === 'online' && this.currentView === 'game') this.finishGame();
-                    } else if (msg.status === 'lobby') {
-                        // A delayed initial/lobby snapshot must not roll a client
-                        // back after it has already entered the active game.
-                        if (this.currentView !== 'game' && this.online.status !== 'playing' && this.online.status !== 'finished') {
-                            this.online.status = 'lobby';
+                        this.hideOnlineCountdown();
+                        if (this.online.isRestoring && Array.isArray(msg.questionIds) && msg.questionIds.length) {
+                            this.online.isRestoring = false;
+                            const key = this.getOnlineMatchKey(msg.questionIds);
+                            this.online.startedMatchKey = key;
+                            this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
+                        } else if (this.mode === 'online' && this.currentView === 'game') {
+                            this.finishGame();
                         }
+                    } else if (msg.status === 'lobby') {
+                        this.online.status = 'lobby';
+                        this.hideOnlineCountdown();
+                        if (this.currentView === 'results' || this.currentView === 'game') this.showView('online-lobby');
+                        if (this.online.isRestoring) this.online.isRestoring = false;
                     }
-                    if (msg.status === 'playing') this.maybeAdvanceOnlineQuestion();
-                } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.currentView !== 'game' && this.online.status !== 'finished') {
-                    this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all');
+                    this.persistAppState();
+                } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.online.status !== 'finished') {
+                    if (this.online.isRestoring) {
+                        this.online.isRestoring = false;
+                        const key = this.getOnlineMatchKey(msg.questionIds);
+                        this.online.startedMatchKey = key;
+                        this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
+                    } else if (this.currentView !== 'game') {
+                        this.scheduleOnlineStart(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all', msg.countdownUntil);
+                    }
                 } else if (msg.type === 'PLAYER_ANSWERED' && msg.player) {
                     const p = msg.player;
-                    if (p.id && p.id !== this.online.myId) {
+                    if (p.id) {
                         this.online.playersMap.set(p.id, { ...this.online.playersMap.get(p.id), ...p });
                         this.renderScoreboardStrip();
                         this.maybeAdvanceOnlineQuestion();
+                        this.persistAppState();
                     }
                 } else if (msg.type === 'NEXT_QUESTION') {
                     if (Array.isArray(msg.players)) {
                         for (const p of msg.players) {
-                            if (p && p.id && p.id !== this.online.myId) {
-                                this.online.playersMap.set(p.id, { ...this.online.playersMap.get(p.id), ...p });
-                            }
+                            if (p && p.id) this.online.playersMap.set(p.id, { ...this.online.playersMap.get(p.id), ...p });
                         }
                     }
                     const nextIdx = Number(msg.qIdx);
@@ -3610,17 +3975,17 @@ if (performanceQuote) {
                 } else if (msg.type === 'FINISH_GAME') {
                     if (Array.isArray(msg.players)) {
                         for (const p of msg.players) {
-                            if (p && p.id && p.id !== this.online.myId) {
-                                this.online.playersMap.set(p.id, { ...this.online.playersMap.get(p.id), ...p });
-                            }
+                            if (p && p.id) this.online.playersMap.set(p.id, { ...this.online.playersMap.get(p.id), ...p });
                         }
                     }
                     this.online.status = 'finished';
+                    this.hideOnlineCountdown();
+                    this.persistAppState();
                     this.finishGame();
                 }
             }
 
-            startOnlineGameFromIds(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all') {
+            startOnlineGameFromIds(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all', options = {}) {
                 // Firestore stores question IDs as strings. Built-in IDs may be numbers,
                 // while additional/custom IDs are strings, so normalize both sides.
                 const byId = new Map(this.getAllQuestions().map(q => [String(q.id), q]));
@@ -3631,10 +3996,11 @@ if (performanceQuote) {
                     return;
                 }
 
+                this.hideOnlineCountdown();
                 this.online.status = 'playing';
                 this.online.finishHandled = false;
                 this.online.advanceRequestInFlight = false;
-                this.beginStudyTracking();
+                if (!options.preserveStudy) this.beginStudyTracking();
                 this.activeQuestions = resolved;
                 this.unusedQuestionPool = [];
                 this.timeLimit = typeof timeLimit === 'number' ? timeLimit : 25;
@@ -3643,16 +4009,18 @@ if (performanceQuote) {
                 this.currentQuestionIdx = startIdx;
                 this.lifelines = { fifty: false, hint: false, swap: false };
 
-                this.online.playersMap.forEach((p) => {
-                    p.score = 0;
-                    p.streak = 0;
-                    p.correct = 0;
-                    p.answeredQIdx = -1;
-                });
+                if (!options.preserveScores) {
+                    this.online.playersMap.forEach((p) => {
+                        p.score = 0;
+                        p.streak = 0;
+                        p.correct = 0;
+                        p.answeredQIdx = -1;
+                    });
+                }
                 this.publishMyRetainedPresence();
 
-                this.showView('game');
-                this.renderCurrentQuestion();
+                this.showView('game', { keepScroll: !!options.restore });
+                this.renderCurrentQuestion({ restore: !!options.restore });
             }
 
             renderOnlinePlayersList() {
@@ -3700,7 +4068,7 @@ if (performanceQuote) {
                 this.online.status = 'playing';
                 this.online.finishHandled = false;
                 this.online.advanceRequestInFlight = false;
-                this.beginStudyTracking();
+                this.online.countdownUntil = Date.now() + 3000;
                 this.online.category = category;
                 this.online.advancing = false;
                 this.activeQuestions = selectedQ;
@@ -3716,9 +4084,8 @@ if (performanceQuote) {
                     p.answeredQIdx = -1;
                 });
 
-                // Show the host's own player immediately; room snapshots will fill in the other players.
-                this.showView('game');
-                this.renderCurrentQuestion();
+                // Keep the lobby visible while every connected device counts down together.
+                this.showView('online-lobby');
                 try { await this.publishMyRetainedPresence(); } catch (error) {
                     this.showToast('Η παρουσία του παίκτη δεν συγχρονίστηκε ακόμη. Θα γίνει νέα προσπάθεια.', 'warning');
                 }
@@ -3735,8 +4102,12 @@ if (performanceQuote) {
                     questionIds,
                     timeLimit: tSec,
                     difficulty: diff,
-                    category
+                    category,
+                    round: this.online.round || 1,
+                    countdownUntil: this.online.countdownUntil
                 });
+                this.scheduleOnlineStart(questionIds, tSec, diff, 0, category, this.online.countdownUntil);
+                this.persistAppState();
             }
 
             copyRoomCodeOnly() {
@@ -3754,6 +4125,7 @@ if (performanceQuote) {
             }
 
             cleanupOnlineConnections() {
+                this.hideOnlineCountdown();
                 if (this.online.heartbeatTimer) {
                     clearInterval(this.online.heartbeatTimer);
                     this.online.heartbeatTimer = null;
@@ -3775,9 +4147,13 @@ if (performanceQuote) {
                 this.online.roomCode = null;
                 this.online.isHost = false;
                 this.online.playersMap.clear();
+                this.online.status = 'lobby';
+                this.online.isRestoring = false;
+                this.online.startedMatchKey = null;
                 document.getElementById('online-room-box')?.classList.add('hidden');
                 document.getElementById('online-entry-box')?.classList.remove('hidden');
                 if (!silent) this.showView('home');
+                this.persistAppState();
             }
 
             // =================================================================
@@ -4117,65 +4493,6 @@ if (performanceQuote) {
                 }).join('') || '<p class="text-xs text-jw-muted text-center py-4">Δεν βρέθηκαν ερωτήσεις με αυτόν τον όρο.</p>';
             }
 
-            // =================================================================
-            // 11. ΕΞΑΓΩΓΗ ΚΑΘΑΡΟΥ INDEX.HTML
-            // =================================================================
-            buildPristineHtmlFile() {
-                return `<!DOCTYPE html>\n<html lang="el">\n<head>\n${PRISTINE_HEAD_HTML}\n</head>\n<body class="text-slate-800 antialiased selection:bg-jw-blue selection:text-white flex flex-col">\n${PRISTINE_BODY_HTML}\n</body>\n</html>`;
-            }
-
-            openExportCodeModal() {
-                this.sound.playClick();
-                const fullHtml = this.buildPristineHtmlFile();
-                this.cachedExportHtml = fullHtml;
-                const ta = document.getElementById('export-html-textarea');
-                if (ta) ta.value = fullHtml;
-                document.getElementById('export-code-modal')?.classList.remove('hidden');
-            }
-
-            closeExportCodeModal() {
-                this.sound.playClick();
-                document.getElementById('export-code-modal')?.classList.add('hidden');
-            }
-
-            copyExportedHtml() {
-                this.sound.playClick();
-                const ta = document.getElementById('export-html-textarea');
-                if (!ta) return;
-                ta.focus();
-                ta.select();
-                ta.setSelectionRange(0, ta.value.length);
-                try {
-                    const ok = document.execCommand('copy');
-                    if (ok) {
-                        this.showToast('✅ Ο καθαρός κώδικας αντιγράφηκε! Επικολλήστε τον στο Σημειωματάριο ως index.html.', 'success');
-                    } else {
-                        this.showToast('Πατήστε Ctrl+C για αντιγραφή από το πλαίσιο.', 'info');
-                    }
-                } catch (_) {
-                    this.showToast('Πατήστε Ctrl+C για αντιγραφή από το πλαίσιο.', 'info');
-                }
-            }
-
-            triggerDirectBlobDownload() {
-                this.sound.playClick();
-                try {
-                    const fullHtml = this.cachedExportHtml || this.buildPristineHtmlFile();
-                    const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'index.html';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 1200);
-                    this.showToast('⬇️ Ξεκίνησε η λήψη του αρχείου index.html!', 'success');
-                } catch (_) {
-                    this.showToast('Χρησιμοποιήστε το κουμπί «Αντιγραφή Κώδικα (1 Κλικ)».', 'info');
-                }
-            }
-
             copyTextFallback(text, successMsg) {
                 const temp = document.createElement('textarea');
                 temp.value = text;
@@ -4197,6 +4514,6 @@ if (performanceQuote) {
         // Ασφαλής εκκίνηση της εφαρμογής
         window.app = new BibleQuizApp();
     </script>
-<script src="./performance-quotes.js"></script>
+<!-- Η συμβουλή επίδοσης αποδίδεται πλέον μία φορά από το κύριο script. -->
 </body>
 </html>

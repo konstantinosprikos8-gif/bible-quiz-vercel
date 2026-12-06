@@ -48,6 +48,8 @@ export async function handler(event) {
             code,
             hostUid: user.uid,
             status: 'lobby',
+            round: 1,
+            countdownUntil: 0,
             players: { [user.uid]: player },
             questionIds: [],
             currentQuestionIdx: 0,
@@ -64,18 +66,29 @@ export async function handler(event) {
             throw e;
           }
           const data = snap.data();
-          if (data.status === 'finished') {
-            const e = new Error('Το παιχνίδι έχει ολοκληρωθεί.');
+          const players = data.players || {};
+          const existing = players[user.uid];
+          // Existing members may reconnect after a refresh, including on the results screen.
+          // New members cannot enter a room after its match has finished.
+          if (data.status === 'finished' && !existing) {
+            const e = new Error('Το παιχνίδι έχει ολοκληρωθεί. Ο δημιουργός μπορεί να ανοίξει νέο γύρο.');
             e.statusCode = 409;
             throw e;
           }
-          const players = data.players || {};
-          if (!players[user.uid] && Object.keys(players).length >= MAX_PLAYERS) {
+          if (!existing && Object.keys(players).length >= MAX_PLAYERS) {
             const e = new Error('Το δωμάτιο είναι γεμάτο.');
             e.statusCode = 409;
             throw e;
           }
-          players[user.uid] = { ...player, isHost: data.hostUid === user.uid };
+          players[user.uid] = {
+            ...player,
+            isHost: data.hostUid === user.uid,
+            score: Number(existing?.score) || 0,
+            streak: Number(existing?.streak) || 0,
+            correct: Number(existing?.correct) || 0,
+            answeredQIdx: Number.isInteger(existing?.answeredQIdx) ? existing.answeredQIdx : -1,
+            lastSeen: Date.now()
+          };
           tx.update(ref, { players, updatedAt: FieldValue.serverTimestamp() });
         }
       });
@@ -89,6 +102,49 @@ export async function handler(event) {
     if (!snap.exists) return json(404, { error: 'Room not found' });
     const room = snap.data();
     const isHost = room.hostUid === user.uid;
+
+    if (action === 'rematch') {
+      if (!isHost) return json(403, { error: 'Μόνο ο δημιουργός του δωματίου μπορεί να ξεκινήσει νέο γύρο.' });
+      const result = await db().runTransaction(async tx => {
+        const freshSnap = await tx.get(ref);
+        if (!freshSnap.exists) {
+          const e = new Error('Room not found');
+          e.statusCode = 404;
+          throw e;
+        }
+        const freshRoom = freshSnap.data();
+        if (freshRoom.hostUid !== user.uid) {
+          const e = new Error('Μόνο ο δημιουργός του δωματίου μπορεί να ξεκινήσει νέο γύρο.');
+          e.statusCode = 403;
+          throw e;
+        }
+        if (freshRoom.status === 'lobby') return { round: Number(freshRoom.round) || 1, alreadyLobby: true };
+        if (freshRoom.status !== 'finished') {
+          const e = new Error('Ο προηγούμενος online αγώνας δεν έχει ολοκληρωθεί ακόμη.');
+          e.statusCode = 409;
+          throw e;
+        }
+        const round = (Number(freshRoom.round) || 1) + 1;
+        const update = {
+          status: 'lobby',
+          round,
+          countdownUntil: 0,
+          questionIds: [],
+          currentQuestionIdx: 0,
+          updatedAt: FieldValue.serverTimestamp()
+        };
+        for (const uid of Object.keys(freshRoom.players || {})) {
+          update[`players.${uid}.score`] = 0;
+          update[`players.${uid}.streak`] = 0;
+          update[`players.${uid}.correct`] = 0;
+          update[`players.${uid}.answeredQIdx`] = -1;
+          update[`players.${uid}.lastSeen`] = Number(freshRoom.players[uid]?.lastSeen) || Date.now();
+        }
+        tx.update(ref, update);
+        return { round, alreadyLobby: false };
+      });
+      return json(200, { ok: true, round: result.round, alreadyLobby: result.alreadyLobby });
+    }
 
     if (action === 'presence') {
       const p = body.player || {};
@@ -187,6 +243,8 @@ export async function handler(event) {
           timeLimit,
           difficulty,
           category,
+          round: Number.isInteger(p.round) ? Math.max(1, Math.min(1000000, p.round)) : (Number(freshRoom.round) || 1),
+          countdownUntil: Number.isFinite(Number(p.countdownUntil)) ? Math.max(0, Math.min(Date.now() + 15000, Number(p.countdownUntil))) : 0,
           updatedAt: FieldValue.serverTimestamp()
         };
 
@@ -308,7 +366,21 @@ export async function handler(event) {
           senderId: player.id,
           createdAt: FieldValue.serverTimestamp()
         };
-        delete safePayload.players;
+        if (payload.type === 'FINISH_GAME') {
+          safePayload.players = Object.values(freshRoom.players || {}).map(p => ({
+            id: String(p.id || ''),
+            name: String(p.name || ''),
+            avatar: String(p.avatar || '🎯'),
+            score: Math.max(0, Number(p.score) || 0),
+            streak: Math.max(0, Number(p.streak) || 0),
+            correct: Math.max(0, Number(p.correct) || 0),
+            answeredQIdx: Number.isInteger(p.answeredQIdx) ? p.answeredQIdx : -1,
+            isHost: !!p.isHost,
+            lastSeen: Number(p.lastSeen) || 0
+          }));
+        } else {
+          delete safePayload.players;
+        }
         if (safePayload.player) {
           safePayload.player = {
             ...safePayload.player,
