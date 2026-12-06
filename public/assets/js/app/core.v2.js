@@ -128,6 +128,7 @@ window.BibleQuizApp = class BibleQuizApp {
             roomCode: null,
             isHost: false,
             status: 'lobby', // 'lobby' | 'playing' | 'finished'
+            gameType: 'classic', // 'classic' | 'audio'
             category: 'all',
             round: 1,
             countdownUntil: 0,

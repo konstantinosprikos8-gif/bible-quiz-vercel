@@ -1,6 +1,6 @@
 # Βιβλικό Κουίζ — οργανωμένο frontend, SEO και PWA
 
-**Έκδοση 1.5.1 — πλήρως δίγλωσση εφαρμογή με ενσωματωμένο ηχητικό γύρο.** Το project παραμένει στατικό frontend με Vercel API routes και Firebase. Δεν απαιτείται μεταφορά σε framework ή νέο bundler.
+**Έκδοση 1.5.2 — δίγλωσση εφαρμογή με ατομικό και online ηχητικό γύρο.** Το project παραμένει στατικό frontend με Vercel API routes και Firebase. Δεν απαιτείται μεταφορά σε framework ή νέο bundler.
 
 ## Ελληνικά και English
 

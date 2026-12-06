@@ -64,7 +64,7 @@
                 const unsubRoom = onSnapshot(roomRef, snap => {
                     if (!snap.exists()) return;
                     const d = snap.data();
-                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
+                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, gameType: d.gameType === 'audio' ? 'audio' : 'classic', round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
                 }, error => console.error('Room listener:', error));
                 const eventsRef = query(collection(this.db, 'rooms', roomCode, 'events'), orderBy('createdAt', 'desc'), limit(50));
                 let firstSnapshot = true;

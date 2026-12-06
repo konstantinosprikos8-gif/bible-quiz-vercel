@@ -51,6 +51,7 @@ export async function handler(event) {
             code,
             hostUid: user.uid,
             status: 'lobby',
+            gameType: 'classic',
             round: 1,
             countdownUntil: 0,
             players: { [user.uid]: player },
@@ -144,6 +145,7 @@ export async function handler(event) {
         const round = (Number(freshRoom.round) || 1) + 1;
         const update = {
           status: 'lobby',
+          gameType: 'classic',
           round,
           countdownUntil: 0,
           questionIds: [],
@@ -255,8 +257,10 @@ export async function handler(event) {
         const category = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή', 'Βιβλικά Εδάφια & Αναφορές'].includes(p.category)
           ? p.category
           : freshRoom.category || 'all';
+        const gameType = p.gameType === 'audio' ? 'audio' : 'classic';
         const roomUpdate = {
           status,
+          gameType,
           questionIds,
           currentQuestionIdx: idx,
           timeLimit,
@@ -284,6 +288,9 @@ export async function handler(event) {
     if (action === 'event') {
       const payload = body.payload || {};
       if (!allowedEvents.has(payload.type)) return json(400, { error: 'Unsupported room event' });
+      if (payload.type === 'START_GAME' && !['classic', 'audio'].includes(payload.gameType || 'classic')) {
+        return json(400, { error: 'Unsupported game type' });
+      }
 
       const rawEventId = String(payload.msgId || `${user.uid}_${Date.now()}`);
       const eventId = rawEventId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
@@ -380,6 +387,7 @@ export async function handler(event) {
 
         const safePayload = {
           ...payload,
+          ...(payload.type === 'START_GAME' ? { gameType: payload.gameType === 'audio' ? 'audio' : 'classic' } : {}),
           msgId: eventId,
           senderUid: user.uid,
           senderId: player.id,

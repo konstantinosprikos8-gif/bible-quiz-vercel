@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-quiz-shell-v12';
+const CACHE_NAME = 'bible-quiz-shell-v14';
 const APP_SHELL = [
   '/',
   '/index.html',

@@ -19,7 +19,7 @@
             return `${this.online.roomCode || 'room'}:${this.online.round || 1}`;
         },
 
-        scheduleOnlineStart(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all', countdownUntil = 0, immediate = false) {
+        scheduleOnlineStart(questionIds, timeLimit, difficulty, startIdx = 0, category = 'all', countdownUntil = 0, immediate = false, gameType = 'classic') {
             if (!Array.isArray(questionIds) || !questionIds.length) return;
             const key = this.getOnlineMatchKey(questionIds);
             if (this.online.startedMatchKey === key || this.online.failedMatchKey === key || this.online.countdownKey === key) return;
@@ -51,9 +51,10 @@
         
                 // Mark the round as started only after the local question bank
                 // has successfully resolved every question ID.
-                const started = this.startOnlineGameFromIds(
-                    questionIds, timeLimit, difficulty, startIdx, category
-                );
+                const started = gameType === 'audio'
+                    ? this.startOnlineAudioGameFromIds(questionIds, timeLimit, startIdx)
+                    : this.startOnlineGameFromIds(questionIds, timeLimit, difficulty, startIdx, category);
+                this.online.gameType = gameType === 'audio' ? 'audio' : 'classic';
                 if (started === true) {
                     this.online.startedMatchKey = key;
                 } else {
@@ -162,6 +163,7 @@
                 this.online.roomCode = roomCode;
                 this.online.isHost = !!isHost;
                 this.online.status = 'lobby';
+                this.online.gameType = 'classic';
                 this.online.round = Math.max(1, this.online.round || 1);
                 this.online.startedMatchKey = null;
                 this.online.failedMatchKey = null;
@@ -267,6 +269,7 @@
             if (!this.online.roomCode || !this.online.isHost || !window.__JW_CLOUD_BRIDGE__?.enabled) return false;
             const statePayload = {
                 status: this.online.status,
+                gameType: this.online.gameType === 'audio' ? 'audio' : 'classic',
                 questionIds: this.activeQuestions.map(q => q.id),
                 currentQuestionIdx: this.currentQuestionIdx,
                 timeLimit: this.timeLimit,
@@ -325,10 +328,13 @@
                     }
                     this.renderOnlinePlayersList();
                     if (this.currentView === 'game') this.renderScoreboardStrip();
+                    if (this.currentView === 'audio-quiz') this.renderAudioQuizOnlineScoreboard?.();
                     this.persistAppState();
                 }
             } else if (msg.type === 'ROOM_STATE') {
                 const incomingRound = Number(msg.round) || 1;
+                const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
+                this.online.gameType = incomingGameType;
                 const isNewRound = incomingRound > (Number(this.online.round) || 1);
                 if (isNewRound) {
                     this.hideOnlineCountdown();
@@ -349,7 +355,7 @@
                     this.studySaveStarted = false;
                     this.studySaved = false;
                     this.studySavePromise = null;
-                    if (this.currentView === 'results' || this.currentView === 'game') this.showView('online-lobby');
+                    if (this.currentView === 'results' || this.currentView === 'game' || this.currentView === 'audio-quiz') this.showView('online-lobby');
                 } else {
                     this.online.round = incomingRound;
                 }
@@ -382,22 +388,36 @@
                         this.online.isRestoring = false;
                         const key = this.getOnlineMatchKey(msg.questionIds);
                         this.online.startedMatchKey = key;
-                        this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
-                    } else if (this.currentView !== 'game') {
-                        this.scheduleOnlineStart(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', msg.countdownUntil);
+                        if (incomingGameType === 'audio') {
+                            this.startOnlineAudioGameFromIds(msg.questionIds, msg.timeLimit, stateIdx, { preserveScores: true, restore: true });
+                        } else {
+                            this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
+                        }
+                    } else if (this.currentView !== (incomingGameType === 'audio' ? 'audio-quiz' : 'game')) {
+                        this.scheduleOnlineStart(msg.questionIds, msg.timeLimit, msg.difficulty, stateIdx, msg.category || 'all', msg.countdownUntil, false, incomingGameType);
                     } else if (stateIdx > this.currentQuestionIdx && stateIdx < this.activeQuestions.length) {
                         // Recover a missed NEXT_QUESTION event from the authoritative room document.
                         this.currentQuestionIdx = stateIdx;
                         this.online.advancing = false;
-                        this.renderCurrentQuestion();
+                        if (incomingGameType === 'audio') this.advanceOnlineAudioQuestion(stateIdx);
+                        else this.renderCurrentQuestion();
                     } else if (this.currentView === 'game') {
                         this.renderScoreboardStrip();
+                    } else if (this.currentView === 'audio-quiz') {
+                        this.renderAudioQuizOnlineScoreboard?.();
                     }
                     this.maybeAdvanceOnlineQuestion();
                 } else if (msg.status === 'finished') {
                     this.online.status = 'finished';
                     this.hideOnlineCountdown();
-                    if (this.online.isRestoring && Array.isArray(msg.questionIds) && msg.questionIds.length) {
+                    if (incomingGameType === 'audio') {
+                        if (this.online.isRestoring && Array.isArray(msg.questionIds) && msg.questionIds.length) {
+                            this.online.isRestoring = false;
+                            this.startOnlineAudioGameFromIds(msg.questionIds, msg.timeLimit, Math.max(0, Math.min(msg.questionIds.length - 1, stateIdx - 1)), { preserveScores: true, restore: true });
+                        }
+                        this.online.status = 'finished';
+                        if (this.audioQuizState?.online) this.completeAudioQuiz();
+                    } else if (this.online.isRestoring && Array.isArray(msg.questionIds) && msg.questionIds.length) {
                         this.online.isRestoring = false;
                         const byId = new Map(this.getAllQuestions().map(q => [String(q.id), q]));
                         const restoredQuestions = msg.questionIds.map(id => byId.get(String(id))).filter(Boolean);
@@ -425,25 +445,29 @@
                     }
                     this.online.status = 'lobby';
                     this.hideOnlineCountdown();
-                    if (this.currentView === 'results' || this.currentView === 'game') this.showView('online-lobby');
+                    if (this.currentView === 'results' || this.currentView === 'game' || this.currentView === 'audio-quiz') this.showView('online-lobby');
                     if (this.online.isRestoring) this.online.isRestoring = false;
                 }
                 this.persistAppState();
             } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.online.status !== 'finished') {
+                const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
+                this.online.gameType = incomingGameType;
                 this.online.status = 'playing';
                 if (this.online.isRestoring) {
                     this.online.isRestoring = false;
                     const key = this.getOnlineMatchKey(msg.questionIds);
                     this.online.startedMatchKey = key;
-                    this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
-                } else if (this.currentView !== 'game') {
-                    this.scheduleOnlineStart(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all', msg.countdownUntil);
+                    if (incomingGameType === 'audio') this.startOnlineAudioGameFromIds(msg.questionIds, msg.timeLimit, 0, { preserveScores: true, restore: true });
+                    else this.startOnlineGameFromIds(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all', { preserveScores: true, preserveStudy: true, restore: true });
+                } else if (this.currentView !== (incomingGameType === 'audio' ? 'audio-quiz' : 'game')) {
+                    this.scheduleOnlineStart(msg.questionIds, msg.timeLimit, msg.difficulty, 0, msg.category || 'all', msg.countdownUntil, false, incomingGameType);
                 }
             } else if (msg.type === 'PLAYER_ANSWERED' && msg.player) {
                 const p = msg.player;
                 if (p.id) {
                     this.online.playersMap.set(p.id, { ...this.online.playersMap.get(p.id), ...p });
                     this.renderScoreboardStrip();
+                    if (this.currentView === 'audio-quiz') this.renderAudioQuizOnlineScoreboard?.();
                     this.maybeAdvanceOnlineQuestion();
                     this.persistAppState();
                 }
@@ -457,7 +481,8 @@
                 if (Number.isInteger(nextIdx) && nextIdx > this.currentQuestionIdx && nextIdx < this.activeQuestions.length) {
                     this.currentQuestionIdx = nextIdx;
                     this.online.advancing = false;
-                    this.renderCurrentQuestion();
+                    if (this.online.gameType === 'audio') this.advanceOnlineAudioQuestion(nextIdx);
+                    else this.renderCurrentQuestion();
                 }
             } else if (msg.type === 'FINISH_GAME') {
                 if (Array.isArray(msg.players)) {
@@ -468,7 +493,8 @@
                 this.online.status = 'finished';
                 this.hideOnlineCountdown();
                 this.persistAppState();
-                this.finishGame();
+                if (this.online.gameType === 'audio' && this.audioQuizState?.online) this.completeAudioQuiz();
+                else this.finishGame();
             }
         },
 
@@ -535,7 +561,9 @@
                                 <span class="shrink-0 rounded px-1 py-0.5 bg-white border border-slate-200 text-[9px] font-black text-slate-500">${p.language === 'en' ? '🇬🇧 EN' : '🇬🇷 EL'}</span>
                             </div>
                             <div class="text-[11px] font-bold ${p.isHost ? 'text-emerald-700' : 'text-jw-muted'}">
-                                ${this.currentView === 'game' ? (p.answeredQIdx === this.currentQuestionIdx ? '✅ Απάντησε' : '⏳ Απαντά...') : (p.isHost ? '👑 Δημιουργός' : '🟢 Συνδεδεμένος')}
+                                ${(this.currentView === 'game' || this.currentView === 'audio-quiz')
+                                    ? (p.answeredQIdx === this.currentQuestionIdx ? (this.language === 'en' ? '✅ Answered' : '✅ Απάντησε') : (this.language === 'en' ? '⏳ Answering...' : '⏳ Απαντά...'))
+                                    : (p.isHost ? (this.language === 'en' ? '👑 Host' : '👑 Δημιουργός') : (this.language === 'en' ? '🟢 Connected' : '🟢 Συνδεδεμένος'))}
                             </div>
                         </div>
                     </div>
@@ -546,6 +574,10 @@
 
         async startOnlineGameAsHost() {
             if (!this.online.isHost || this.online.status === 'playing') return;
+            if (this.online.status === 'finished') {
+                await this.rematchOnlineRoom();
+                if (this.online.status !== 'lobby') return;
+            }
             this.sound.playClick();
         
             const diff = document.getElementById('online-difficulty')?.value || 'all';
@@ -564,6 +596,7 @@
             const questionIds = selectedQ.map(q => q.id);
         
             this.online.status = 'playing';
+            this.online.gameType = 'classic';
             this.online.failedMatchKey = null;
             this.online.finishHandled = false;
             this.online.advanceRequestInFlight = false;
@@ -598,6 +631,7 @@
             // State is saved before the event, so late clients can recover from the room document.
             await this.broadcastRoomEvent({
                 type: 'START_GAME',
+                gameType: 'classic',
                 questionIds,
                 timeLimit: tSec,
                 difficulty: diff,
@@ -606,6 +640,70 @@
                 countdownUntil: this.online.countdownUntil
             });
             this.scheduleOnlineStart(questionIds, tSec, diff, 0, category, this.online.countdownUntil);
+            this.persistAppState();
+        },
+
+        async startOnlineAudioGameAsHost() {
+            if (!this.online.isHost || this.online.status === 'playing') return;
+            if (this.online.status === 'finished') {
+                await this.rematchOnlineRoom();
+                if (this.online.status !== 'lobby') return;
+            }
+            const source = window.BIBLE_QUIZ_AUDIO_QUESTIONS;
+            if (!Array.isArray(source) || source.length !== 14) {
+                this.showToast(this.language === 'en' ? 'The 14 audio questions are not available on this device.' : 'Δεν είναι διαθέσιμα τα 14 ηχητικά σε αυτή τη συσκευή.', 'warning');
+                return;
+            }
+            this.sound.playClick();
+            const selected = source.slice();
+            for (let i = selected.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [selected[i], selected[j]] = [selected[j], selected[i]];
+            }
+            const questionIds = selected.map(question => `audio:${question.id}`);
+            this.online.gameType = 'audio';
+            this.online.status = 'playing';
+            this.online.failedMatchKey = null;
+            this.online.finishHandled = false;
+            this.online.advanceRequestInFlight = false;
+            this.online.countdownUntil = Date.now() + 6000;
+            this.online.category = 'all';
+            this.online.advancing = false;
+            this.activeQuestions = selected.map(question => ({ ...question, id: `audio:${question.id}` }));
+            this.unusedQuestionPool = [];
+            this.timeLimit = 25;
+            this.selectedDifficulty = 'all';
+            this.currentQuestionIdx = 0;
+            this.lifelines = { fifty: false, hint: false, swap: false };
+            this.online.playersMap.forEach(player => {
+                player.score = 0;
+                player.streak = 0;
+                player.correct = 0;
+                player.answeredQIdx = -1;
+            });
+
+            this.showView('online-lobby');
+            try { await this.publishMyRetainedPresence(); } catch (_) {}
+            const stateSaved = await this.publishRetainedRoomState();
+            if (!stateSaved) {
+                this.online.status = 'lobby';
+                this.online.gameType = 'classic';
+                this.showView('online-lobby');
+                return;
+            }
+            await this.broadcastRoomEvent({
+                type: 'START_GAME',
+                gameType: 'audio',
+                questionIds,
+                timeLimit: 25,
+                difficulty: 'all',
+                category: 'all',
+                round: this.online.round || 1,
+                countdownUntil: this.online.countdownUntil
+            });
+            // The retained room document is authoritative. Schedule the host locally
+            // even if the optional event fan-out fails; guests can recover from ROOM_STATE.
+            this.scheduleOnlineStart(questionIds, 25, 'all', 0, 'all', this.online.countdownUntil, false, 'audio');
             this.persistAppState();
         },
 
