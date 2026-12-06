@@ -27,8 +27,8 @@
     <meta name="twitter:title" content="Βιβλικό Κουίζ Γνώσεων">
     <meta name="twitter:description" content="Καθημερινές βιβλικές προκλήσεις, προσωπική μελέτη και παιχνίδι με φίλους.">
     <meta name="twitter:image" content="https://bible-quiz-vercel.vercel.app/social/bible-quiz-share.v2.png">
-    <link rel="preload" href="/assets/css/app.v2.css" as="style">
-    <link rel="stylesheet" href="/assets/css/app.v2.css">
+    <link rel="preload" href="/assets/css/app.v3.css" as="style">
+    <link rel="stylesheet" href="/assets/css/app.v3.css">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -891,16 +891,16 @@
     <!-- ΚΥΡΙΩΣ SCRIPT ΕΦΑΡΜΟΓΗΣ & ΒΑΣΗ ΒΙΒΛΙΚΩΝ ΕΡΩΤΗΣΕΩΝ             -->
     <!-- =================================================================== -->
     <!-- MODAL: ΠΡΟΣΩΠΙΚΗ ΚΑΘΗΜΕΡΙΝΗ ΜΕΛΕΤΗ -->
-    <div id="personal-study-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-pop">
-            <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between gap-3">
+    <div id="personal-study-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 study-modal-overlay">
+        <div id="personal-study-dialog" class="bg-white rounded-3xl max-w-4xl w-full flex flex-col shadow-2xl overflow-hidden animate-pop study-modal-dialog">
+            <div class="px-6 py-4 bg-jw-navy text-white flex items-center justify-between gap-3 study-modal-header">
                 <div>
                     <h3 class="font-extrabold text-lg sm:text-xl">📖 Η Προσωπική μου Μελέτη</h3>
                     <p class="text-xs text-blue-200">Καθημερινή επανάληψη βασισμένη στις δικές σου απαντήσεις</p>
                 </div>
                 <button type="button" onclick="app.closePersonalStudy()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 font-bold">✕</button>
             </div>
-            <div id="personal-study-content" class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+            <div id="personal-study-content" class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 study-modal-content">
                 <div class="text-center text-sm text-jw-muted py-8">⏳ Φόρτωση της προσωπικής σου μελέτης...</div>
             </div>
         </div>
