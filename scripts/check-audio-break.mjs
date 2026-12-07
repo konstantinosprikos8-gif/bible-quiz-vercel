@@ -12,7 +12,7 @@ const server = fs.readFileSync('server/room.mjs', 'utf8');
 const sw = fs.readFileSync('public/sw.js', 'utf8');
 
 assert.ok(html.includes('id="game-audio-break-control"'), 'The mini-round control must be inside the active game view.');
-assert.ok(html.includes('onclick="app.startOnlineAudioBreakAsHost()"'), 'The host needs a live in-game start action.');
+assert.ok(html.includes('onclick="app.startInGameAudioBreak()"'), 'The host needs a live in-game start action.');
 assert.ok(html.includes('id="audio-quiz-play"') && html.includes('onclick="app.playAudioQuizAudio()"'), 'The audio quiz needs a real user-gesture Play button.');
 assert.ok(html.includes('id="audio-quiz-open-link"'), 'The player must offer a direct MP3 fallback link.');
 assert.ok(!html.includes('id="online-audio-preview-button"'), 'Audio playback controls must not be part of the room lobby.');
@@ -38,6 +38,6 @@ for (const q of questions) {
   const file = path.join('public/assets/audio-who', q.audio);
   assert.ok(fs.existsSync(file) && fs.statSync(file).size > 1000, `MP3 missing or empty: ${q.audio}`);
 }
-assert.ok(sw.includes('bible-quiz-shell-v20'), 'The service-worker cache must be bumped for the new player code.');
+assert.ok(sw.includes('bible-quiz-shell-v21'), 'The service-worker cache must be bumped for the new player code.');
 
 console.log('Mid-game individual audio break checks passed: creator-only in-game control, local playback per device, individual scores, pause/resume, and all 14 recordings.');

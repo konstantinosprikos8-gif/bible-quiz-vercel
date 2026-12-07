@@ -603,10 +603,10 @@
 
                 <!-- Ζωντανή Βαθμολογία Παικτών (Scoreboard Strip) -->
                 <div id="game-scoreboard-strip" class="flex items-center gap-2 overflow-x-auto pt-1 pb-0.5"></div>
-                <!-- Ενσωματωμένος ηχητικός mini-γύρος: εμφανίζεται μόνο στον δημιουργό κατά τη διάρκεια ενεργού online αγώνα. -->
+                <!-- Ενσωματωμένος ηχητικός mini-γύρος: εμφανίζεται σε ενεργό ατομικό παιχνίδι και στον δημιουργό online αγώνα. -->
                 <div id="game-audio-break-control" class="hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-100">
-                    <p id="game-audio-break-note" class="text-xs font-semibold text-violet-900">Ο δημιουργός ξεκινά 5 τυχαία ηχητικά μέσα στον αγώνα. Κάθε παίκτης ακούει στη δική του συσκευή και απαντά ατομικά.</p>
-                    <button id="btn-game-audio-break" type="button" onclick="app.startOnlineAudioBreakAsHost()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 disabled:opacity-50" disabled>
+                    <p id="game-audio-break-note" class="text-xs font-semibold text-violet-900">Στο ατομικό παιχνίδι ξεκινάς 5 τυχαία ηχητικά και μετά συνεχίζεις το ίδιο κουίζ. Στο online τα ξεκινά ο δημιουργός για όλους.</p>
+                    <button id="btn-game-audio-break" type="button" onclick="app.startInGameAudioBreak()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 disabled:opacity-50" disabled>
                         🎧 Ηχητικός Γύρος (5 ερωτήσεις)
                     </button>
                 </div>
@@ -798,7 +798,7 @@
                         ▶ Αναπαραγωγή ηχητικού
                     </button>
                     <p id="audio-quiz-audio-note" class="text-xs text-slate-500">Οι ηχογραφήσεις είναι στα Ελληνικά.</p>
-                    <a id="audio-quiz-open-link" href="/assets/audio-who/who-am-i-2.mp3?v=1.5.8" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-bold text-violet-800 underline underline-offset-2">Άνοιγμα ηχητικού αρχείου απευθείας</a>
+                    <a id="audio-quiz-open-link" href="/assets/audio-who/who-am-i-2.mp3?v=1.5.9" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-bold text-violet-800 underline underline-offset-2">Άνοιγμα ηχητικού αρχείου απευθείας</a>
                     <div class="flex flex-wrap items-center gap-2">
                         <button id="audio-quiz-repeat" type="button" onclick="app.replayAudioQuizAudio()" class="px-4 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs sm:text-sm font-extrabold transition">
                             ↻ Επανάληψη ηχητικού
