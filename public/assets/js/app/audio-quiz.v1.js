@@ -30,67 +30,189 @@
 
     Object.assign(window.BibleQuizApp.prototype, {
         refreshOnlineAudioStartButton() {
-            const button = document.getElementById('btn-online-match-start');
-            const gameTypeSelect = document.getElementById('online-game-type');
-            const teamWrap = document.getElementById('online-audio-team-mode-wrap');
-            const teamSelect = document.getElementById('online-audio-team-mode');
-            const teamNote = document.getElementById('online-audio-team-note');
-            const classicSettings = document.getElementById('online-classic-settings');
-            const audioInfo = document.getElementById('online-audio-mode-info');
-            const audioInfoTitle = document.getElementById('online-audio-mode-info-title');
-            const audioInfoText = document.getElementById('online-audio-mode-info-text');
-            if (!button || !gameTypeSelect) return;
+            // Audio rounds are started only from the active online game, never from the lobby.
+            this.refreshInGameAudioBreakControl?.();
+        },
 
+        refreshInGameAudioBreakControl() {
+            const wrap = document.getElementById('game-audio-break-control');
+            const button = document.getElementById('btn-game-audio-break');
+            const note = document.getElementById('game-audio-break-note');
+            if (!wrap || !button) return;
             const english = this.language === 'en';
-            const host = !!this.online?.isHost;
-            const playing = this.online?.status === 'playing';
-            const audioMode = gameTypeSelect.value === 'audio';
-            const audioReady = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length === 14;
+            const ready = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length === 14;
+            const visible = this.mode === 'online'
+                && !!this.online?.isHost
+                && this.online?.status === 'playing'
+                && this.online?.gameType === 'classic'
+                && this.currentView === 'game'
+                && !this.online?.audioBreakActive;
+            wrap.classList.toggle('hidden', !visible);
+            button.disabled = !visible || !ready || !!this.online?.audioBreakStarting;
+            button.textContent = this.online?.audioBreakStarting
+                ? (english ? '⏳ Starting audio round…' : '⏳ Εκκίνηση ηχητικού γύρου…')
+                : (english ? '🎧 Start audio mini-round (5 clues)' : '🎧 Έναρξη ηχητικού γύρου (5 στοιχεία)');
+            if (note) note.textContent = english
+                ? 'Room host only: start 5 random audio clues during the match. Each player listens and answers individually on their own device; then the same quiz resumes.'
+                : 'Μόνο ο δημιουργός: ξεκινά 5 τυχαία ηχητικά μέσα στον αγώνα. Κάθε παίκτης ακούει και απαντά ατομικά στη δική του συσκευή· μετά συνεχίζεται το ίδιο κουίζ.';
+            if (!ready && visible) button.title = english ? 'Audio files are missing on this device.' : 'Λείπουν τα ηχητικά αρχεία από αυτή τη συσκευή.';
+        },
 
-            gameTypeSelect.disabled = !host || playing;
-            if (teamSelect) {
-                teamSelect.disabled = !host || playing || !audioReady;
-                const teamOption = teamSelect.querySelector('option[value="teams"]');
-                const individualOption = teamSelect.querySelector('option[value="individual"]');
-                if (teamOption) teamOption.textContent = english ? '👥 Teams — 2 balanced teams' : '👥 Ομαδικά — 2 ισορροπημένες ομάδες';
-                if (individualOption) individualOption.textContent = english ? '🧍 Individual scoring' : '🧍 Ατομικά';
+        captureOnlineAudioBreakState() {
+            return {
+                activeQuestions: this.activeQuestions,
+                unusedQuestionPool: this.unusedQuestionPool,
+                currentQuestionIdx: this.currentQuestionIdx,
+                timeLimit: this.timeLimit,
+                timeLeft: Number.isFinite(Number(this.timeLeft)) ? Math.max(0, Number(this.timeLeft)) : this.timeLimit,
+                hasAnsweredCurrent: !!this.hasAnsweredCurrent,
+                lastAnswerIdx: this.lastAnswerIdx,
+                lifelines: { ...(this.lifelines || {}) },
+                fiftyFiftyHidden: this.fiftyFiftyHidden ? { ...this.fiftyFiftyHidden, indices: [...(this.fiftyFiftyHidden.indices || [])] } : null,
+                teamsEnabled: !!this.online?.teamsEnabled,
+                teamCount: Number(this.online?.teamCount) || 0
+            };
+        },
+
+        async startOnlineAudioBreakAsHost() {
+            if (!this.online?.isHost || this.online.status !== 'playing' || this.online.gameType !== 'classic'
+                || this.online.audioBreakActive || this.online.audioBreakStarting || this.mode !== 'online' || this.currentView !== 'game') return;
+            const source = window.BIBLE_QUIZ_AUDIO_QUESTIONS;
+            if (!Array.isArray(source) || source.length !== 14) {
+                this.showToast?.(this.language === 'en' ? 'The 14 audio recordings are not available. Refresh the updated app.' : 'Δεν βρέθηκαν τα 14 ηχητικά αρχεία. Κάνε ανανέωση της ενημερωμένης εφαρμογής.', 'error');
+                return;
+            }
+            const activePlayers = this.getOnlineActivePlayersArray();
+            if (!activePlayers.length) {
+                this.showToast?.(this.language === 'en' ? 'No active players are connected to this room.' : 'Δεν υπάρχουν ενεργοί παίκτες συνδεδεμένοι στο δωμάτιο.', 'warning');
+                return;
+            }
+            const selected = shuffled(source).slice(0, 5);
+            const breakId = `audio_break_${this.online.round || 1}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const questionIds = selected.map(question => `audio:${question.id}`);
+
+            // Save and pause each device's own classic-question timer. Each player will
+            // play the shared clue locally and submit an individual answer and score.
+            this.online.audioBreakRestoreState = this.captureOnlineAudioBreakState();
+            this.stopTimer();
+            this.online.audioBreakStarting = true;
+            this.refreshInGameAudioBreakControl();
+            const accepted = await this.broadcastRoomEvent({
+                type: 'START_AUDIO_BREAK',
+                breakId,
+                questionIds,
+                timeLimit: QUESTION_TIME_SECONDS
+            });
+            this.online.audioBreakStarting = false;
+            if (!accepted) {
+                this.restoreOnlineAudioBreak();
+                this.showToast?.(this.language === 'en' ? 'The audio round could not be started. Please try again.' : 'Δεν ήταν δυνατή η έναρξη του ηχητικού γύρου. Δοκίμασε ξανά.', 'error');
+                return;
+            }
+            this.startOnlineAudioBreakFromState({
+                active: true,
+                breakId,
+                questionIds,
+                currentQuestionIdx: 0,
+                timeLimit: QUESTION_TIME_SECONDS,
+                scoring: 'individual'
+            });
+        },
+
+        startOnlineAudioBreakFromState(audioBreak, roomSnapshot = null) {
+            if (!audioBreak?.active || !Array.isArray(audioBreak.questionIds) || !audioBreak.questionIds.length) return false;
+            const breakId = String(audioBreak.breakId || '');
+            if (this.online.audioBreakActive && this.online.audioBreakId === breakId && this.audioQuizState?.midGameBreak) {
+                const nextIdx = Number(audioBreak.currentQuestionIdx) || 0;
+                if (nextIdx > this.currentQuestionIdx && nextIdx < this.audioQuizState.questions.length) this.advanceOnlineAudioQuestion(nextIdx);
+                this.renderAudioQuizOnlineScoreboard?.();
+                return true;
             }
 
-            const gameTypeLabel = document.getElementById('online-game-type-label');
-            const teamModeLabel = document.getElementById('online-audio-team-mode-label');
-            const settingsTitle = document.getElementById('online-host-settings-title');
-            const modeOption = gameTypeSelect.querySelector('option[value="classic"]');
-            const audioOption = gameTypeSelect.querySelector('option[value="audio"]');
-            if (gameTypeLabel) gameTypeLabel.textContent = english ? 'Match type' : 'Τύπος Αγώνα';
-            if (teamModeLabel) teamModeLabel.textContent = english ? 'Scoring mode' : 'Τρόπος βαθμολογίας';
-            if (settingsTitle) settingsTitle.textContent = english ? 'Match Settings (Room Host)' : 'Ρυθμίσεις Αγώνα (Δημιουργός Δωματίου)';
-            if (modeOption) modeOption.textContent = english ? '📚 Classic Bible Quiz' : '📚 Κανονικό κουίζ';
-            if (audioOption) audioOption.textContent = english ? '🎧 Audio Round — 5 random from 14' : '🎧 Ηχητικός Γύρος — 5 τυχαία από τα 14';
+            // A late join/reload may not have the classic game in memory yet. Rebuild it from
+            // the room snapshot first, then immediately pause it for the audio break.
+            if (!this.online.audioBreakRestoreState && roomSnapshot && (!Array.isArray(this.activeQuestions) || !this.activeQuestions.length)) {
+                const restored = this.startOnlineGameFromIds(
+                    roomSnapshot.questionIds || [],
+                    Number(roomSnapshot.timeLimit) || 25,
+                    roomSnapshot.difficulty || 'all',
+                    Number(roomSnapshot.currentQuestionIdx) || 0,
+                    roomSnapshot.category || 'all',
+                    { preserveScores: true, preserveStudy: true, restore: true }
+                );
+                if (!restored) return false;
+            }
+            if (!this.online.audioBreakRestoreState) this.online.audioBreakRestoreState = this.captureOnlineAudioBreakState();
+            this.stopTimer();
+            this.online.audioBreakActive = true;
+            this.online.audioBreakStarting = false;
+            this.online.audioBreakId = breakId;
+            this.online.audioBreakIndividual = true;
+            const ok = this.startOnlineAudioGameFromIds(
+                audioBreak.questionIds,
+                Number(audioBreak.timeLimit) || QUESTION_TIME_SECONDS,
+                Number(audioBreak.currentQuestionIdx) || 0,
+                { preserveScores: true, restore: true, midGameBreak: true, breakId }
+            );
+            if (!ok) {
+                this.online.audioBreakActive = false;
+                this.online.audioBreakId = null;
+                this.restoreOnlineAudioBreak();
+                return false;
+            }
+            const back = document.getElementById('audio-quiz-back');
+            back?.classList.add('hidden');
+            this.refreshInGameAudioBreakControl();
+            return true;
+        },
 
-            classicSettings?.classList.toggle('hidden', audioMode);
-            teamWrap?.classList.toggle('hidden', !audioMode);
-            audioInfo?.classList.toggle('hidden', !audioMode);
-            if (audioInfoTitle) audioInfoTitle.textContent = english ? '🎧 Audio Round — 5 questions' : '🎧 Ηχητικός Γύρος — 5 ερωτήσεις';
-            if (audioInfoText) audioInfoText.textContent = !audioReady
-                ? (english ? 'The 14 audio recordings are unavailable in this app version. Refresh after updating.' : 'Οι 14 ηχογραφήσεις δεν είναι διαθέσιμες σε αυτή την έκδοση. Κάνε ανανέωση μετά την ενημέρωση.')
-                : (english ? 'Each match randomly selects 5 different recordings from the 14. The 25-second answer timer starts only after the recording finishes.' : 'Σε κάθε αγώνα κληρώνονται 5 διαφορετικά ηχητικά από τα 14. Ο χρόνος απάντησης (25″) ξεκινά μόλις τελειώσει η αναπαραγωγή.');
-            if (teamNote) teamNote.textContent = teamSelect?.value === 'individual'
-                ? (english ? 'Each player earns points individually.' : 'Κάθε παίκτης συγκεντρώνει ατομικούς πόντους.')
-                : (english ? 'Players are automatically and evenly split into Teams A and B. Each team total is the sum of its members’ points.' : 'Οι παίκτες μοιράζονται αυτόματα και ισόποσα στις Ομάδες Α και Β. Οι πόντοι των μελών προστίθενται στο σκορ της ομάδας.');
+        async maybeAdvanceOnlineAudioBreak() {
+            const state = this.audioQuizState;
+            if (!this.online?.isHost || !this.online.audioBreakActive || !state?.midGameBreak || this.online.audioBreakAdvanceInFlight) return;
+            const active = this.getOnlineActivePlayersArray();
+            if (!active.length || active.some(player => Number(player.audioBreakAnsweredQIdx ?? -1) !== state.index)) return;
+            this.online.audioBreakAdvanceInFlight = true;
+            try {
+                if (state.index + 1 < state.questions.length) {
+                    const nextIdx = state.index + 1;
+                    const accepted = await this.broadcastRoomEvent({ type: 'NEXT_AUDIO_BREAK_QUESTION', breakId: state.breakId, qIdx: nextIdx });
+                    if (accepted && this.online.audioBreakActive) this.advanceOnlineAudioQuestion(nextIdx);
+                } else {
+                    const accepted = await this.broadcastRoomEvent({ type: 'END_AUDIO_BREAK', breakId: state.breakId });
+                    if (accepted) this.restoreOnlineAudioBreak();
+                }
+            } finally {
+                this.online.audioBreakAdvanceInFlight = false;
+            }
+        },
 
-            const canStart = host && !playing && !!this.online?.roomCode && (!audioMode || audioReady);
-            button.disabled = !canStart;
-            button.classList.toggle('bg-violet-600', audioMode);
-            button.classList.toggle('hover:bg-violet-700', audioMode);
-            button.classList.toggle('bg-emerald-600', !audioMode);
-            button.classList.toggle('hover:bg-emerald-700', !audioMode);
-            button.textContent = audioMode
-                ? (!audioReady
-                    ? (english ? '🎧 Audio files are unavailable — refresh the app' : '🎧 Δεν βρέθηκαν τα ηχητικά — κάνε ανανέωση')
-                    : playing
-                        ? (english ? '🎧 Audio round in progress' : '🎧 Ο ηχητικός γύρος βρίσκεται σε εξέλιξη')
-                        : (english ? '🎧 Start Audio Round for Everyone — 5 questions' : '🎧 Έναρξη Ηχητικού Γύρου για Όλους — 5 ερωτήσεις'))
-                : (english ? '🚀 Start Match for Everyone!' : '🚀 Έναρξη Αγώνα για Όλους!');
+        restoreOnlineAudioBreak() {
+            const saved = this.online?.audioBreakRestoreState;
+            if (!saved && !this.online?.audioBreakActive && !this.audioQuizState?.midGameBreak) return;
+            this.stopAudioQuiz();
+            this.online.audioBreakActive = false;
+            this.online.audioBreakStarting = false;
+            this.online.audioBreakId = null;
+            this.online.audioBreakAdvanceInFlight = false;
+            this.online.audioBreakIndividual = false;
+            this.online.gameType = 'classic';
+            this.online.teamsEnabled = !!saved?.teamsEnabled;
+            this.online.teamCount = Number(saved?.teamCount) || 0;
+            if (saved) {
+                this.activeQuestions = saved.activeQuestions || [];
+                this.unusedQuestionPool = saved.unusedQuestionPool || [];
+                this.currentQuestionIdx = Number(saved.currentQuestionIdx) || 0;
+                this.timeLimit = Number(saved.timeLimit) || 25;
+                this.hasAnsweredCurrent = !!saved.hasAnsweredCurrent;
+                this.lastAnswerIdx = saved.lastAnswerIdx ?? null;
+                this.lifelines = { ...(saved.lifelines || { fifty: false, hint: false, swap: false }) };
+                this.fiftyFiftyHidden = saved.fiftyFiftyHidden || null;
+                this.timerResumeSeconds = this.hasAnsweredCurrent ? null : Math.max(1, Math.min(this.timeLimit, Math.ceil(Number(saved.timeLeft) || this.timeLimit)));
+                this.online.audioBreakRestoreState = null;
+                this.showView('game', { keepScroll: true });
+                this.renderCurrentQuestion({ restore: true });
+            }
+            this.refreshInGameAudioBreakControl();
         },
 
         startAudioQuiz() {
@@ -148,7 +270,7 @@
 
             this.stopAudioQuiz();
             this.mode = 'online';
-            this.online.gameType = 'audio';
+            if (!options.midGameBreak) this.online.gameType = 'audio';
             this.online.status = 'playing';
             this.online.finishHandled = false;
             this.online.advanceRequestInFlight = false;
@@ -182,7 +304,9 @@
                 options: [],
                 lastAnswerCorrect: false,
                 selectedOptionIndex: null,
-                fiftyUsed: false
+                fiftyUsed: false,
+                midGameBreak: !!options.midGameBreak,
+                breakId: options.breakId || null
             };
             this.showView('audio-quiz', { keepScroll: !!options.restore });
             this.renderAudioQuizQuestion();
@@ -261,26 +385,54 @@
             }
 
             if (audio) {
-                audio.src = `/assets/audio-who/${question.audio}`;
+                audio.preload = 'auto';
+                const audioUrl = new URL(`/assets/audio-who/${encodeURIComponent(question.audio)}?v=1.5.8`, window.location.origin);
+                audio.src = audioUrl.href;
+                audio.volume = 1;
+                audio.muted = false;
+                const openLink = document.getElementById('audio-quiz-open-link');
+                if (openLink) openLink.href = audioUrl.href;
                 audio.load();
                 audio.onended = () => this.onAudioQuizAudioEnded();
+                audio.onplay = () => {
+                    hide('audio-quiz-play', true);
+                    hide('audio-quiz-skip-audio', true);
+                    setText('audio-quiz-status', byLanguage(this, 'Αναπαράγεται το ηχητικό…', 'Playing the recording…'));
+                };
+                audio.onpause = () => {
+                    if (!this.audioQuizState || this.audioQuizState !== state || state.audioEnded || state.answered) return;
+                    hide('audio-quiz-play', false);
+                };
+                audio.onloadedmetadata = () => {
+                    if (this.audioQuizState !== state) return;
+                    const play = document.getElementById('audio-quiz-play');
+                    if (play && !state.audioEnded) play.disabled = false;
+                };
                 audio.onerror = () => {
                     if (!this.audioQuizState || this.audioQuizState !== state || state.audioEnded) return;
+                    const errorCode = audio.error?.code || 0;
+                    console.error('Audio clue failed to load', { src: audio.currentSrc, errorCode });
                     setText('audio-quiz-status', byLanguage(
                         this,
-                        'Δεν ήταν δυνατή η φόρτωση του ηχητικού. Μπορείς να δοκιμάσεις ξανά ή να συνεχίσεις χωρίς αυτό.',
-                        'The audio could not be loaded. You can try again or continue without it.'
+                        `Δεν φορτώθηκε το MP3 (κωδικός ${errorCode}). Πάτησε ξανά αναπαραγωγή ή συνέχισε χωρίς ήχο.`,
+                        `The MP3 could not be loaded (error ${errorCode}). Try play again or continue without audio.`
                     ));
+                    hide('audio-quiz-play', false);
                     hide('audio-quiz-skip-audio', false);
+                    const openLink = document.getElementById('audio-quiz-open-link');
+                    if (openLink) openLink.classList.add('font-extrabold', 'text-rose-700');
                 };
+                hide('audio-quiz-play', false);
+                const playButton = document.getElementById('audio-quiz-play');
+                if (playButton) playButton.disabled = false;
                 if (state.online) {
                     // Each participant starts playback locally; browsers may block autoplay
                     // after the shared room countdown, so the player taps the native control.
                     hide('audio-quiz-skip-audio', false);
                     setText('audio-quiz-status', byLanguage(
                         this,
-                        'Πάτησε ▶ και άκουσε όλο το ηχητικό. Ο χρόνος σου ξεκινά όταν τελειώσει.',
-                        'Press ▶ and listen to the full recording. Your timer starts when it ends.'
+                        'Πάτησε ▶ στη δική σου συσκευή για να ακούσεις το στοιχείο. Κάθε παίκτης ακούει ξεχωριστά και απαντά ατομικά. Ο χρόνος ξεκινά όταν τελειώσει το ηχητικό.',
+                        'Press ▶ on your own device to hear the clue. Each player listens separately and answers individually. Your timer starts when the recording ends.'
                     ));
                 } else {
                     const playAttempt = audio.play();
@@ -326,6 +478,7 @@
             setText('audio-quiz-audio-note', english
                 ? 'The recordings are in Greek, even when the menus and answer choices are in English.'
                 : 'Οι ηχογραφήσεις είναι στα Ελληνικά.');
+            setText('audio-quiz-open-link', english ? 'Open the audio file directly' : 'Άνοιγμα ηχητικού αρχείου απευθείας');
             setText('audio-quiz-options-title', english ? 'Choose your answer' : 'Διάλεξε την απάντηση');
             const fiftyButton = document.getElementById('audio-quiz-5050');
             if (fiftyButton) {
@@ -333,7 +486,13 @@
                 fiftyButton.disabled = !state.timerStarted || state.answered || state.timedOut || !!state.fiftyUsed;
             }
             setText('audio-quiz-repeat', english ? '↻ Replay audio' : '↻ Επανάληψη ηχητικού');
+            setText('audio-quiz-play', english ? '▶ Play recording' : '▶ Αναπαραγωγή ηχητικού');
             setText('audio-quiz-skip-audio', english ? 'Audio unavailable? Start timer' : 'Δεν ακούγεται; Ξεκίνα τον χρόνο');
+            const backButton = document.getElementById('audio-quiz-back');
+            if (backButton) {
+                backButton.classList.toggle('hidden', !!state.midGameBreak);
+                if (!state.midGameBreak) backButton.textContent = english ? '← Back to home' : '← Πίσω στην αρχική';
+            }
             setText('audio-quiz-next', state.index === state.questions.length - 1
                 ? (english ? 'Finish round →' : 'Ολοκλήρωση γύρου →')
                 : (english ? 'Next question →' : 'Επόμενη ερώτηση →'));
@@ -365,8 +524,8 @@
             const completeScore = document.getElementById('audio-quiz-complete-score');
             if (completeTitle) completeTitle.textContent = english ? 'Round complete!' : 'Ο γύρος ολοκληρώθηκε!';
             if (completeText) completeText.textContent = state.online
-                ? (english ? 'The whole room has completed all 14 audio questions.' : 'Όλο το δωμάτιο ολοκλήρωσε και τις 14 ηχητικές ερωτήσεις.')
-                : (english ? 'You have finished all 14 audio questions.' : 'Ολοκλήρωσες και τις 14 ηχητικές ερωτήσεις.');
+                ? (english ? `The whole room has completed all ${state.questions.length} audio questions.` : `Όλο το δωμάτιο ολοκλήρωσε και τις ${state.questions.length} ηχητικές ερωτήσεις.`)
+                : (english ? `You have finished all ${state.questions.length} audio questions.` : `Ολοκλήρωσες και τις ${state.questions.length} ηχητικές ερωτήσεις.`);
             if (completeCorrect) completeCorrect.textContent = english
                 ? `Correct answers: ${state.correctCount} / ${state.questions.length}`
                 : `Σωστές απαντήσεις: ${state.correctCount} / ${state.questions.length}`;
@@ -397,8 +556,8 @@
             const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
             const players = this.getOnlinePlayersArray().slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
             const active = this.getOnlineActivePlayersArray();
-            const answered = active.filter(player => Number(player.answeredQIdx) === this.currentQuestionIdx).length;
-            const teamsEnabled = !!this.online.teamsEnabled;
+            const answered = active.filter(player => Number(state.midGameBreak ? player.audioBreakAnsweredQIdx : player.answeredQIdx) === this.currentQuestionIdx).length;
+            const teamsEnabled = !state.midGameBreak && !!this.online.teamsEnabled;
             const teamCards = teamsEnabled ? ['A', 'B'].map(teamId => {
                 const members = players.filter(player => player.teamId === teamId);
                 const total = members.reduce((sum, player) => sum + Math.max(0, Number(player.score) || 0), 0);
@@ -407,7 +566,7 @@
                 return `<div class="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5"><div class="flex items-center justify-between gap-2"><b class="text-xs font-black text-violet-950">${label}</b><b class="text-sm tabular-nums text-violet-950">${total} ${this.language === 'en' ? 'pts' : 'π.'}</b></div><div class="mt-1 text-[10px] font-semibold text-violet-800">${memberText}</div></div>`;
             }).join('') : '';
             const playerRows = players.map(player => {
-                const done = Number(player.answeredQIdx) === this.currentQuestionIdx;
+                const done = Number(state.midGameBreak ? player.audioBreakAnsweredQIdx : player.answeredQIdx) === this.currentQuestionIdx;
                 const mine = player.id === this.online.myId;
                 const teamBadge = teamsEnabled && (player.teamId === 'A' || player.teamId === 'B')
                     ? `<span class="rounded px-1 py-0.5 bg-violet-100 text-violet-800 text-[9px] font-black">${this.language === 'en' ? 'Team' : 'Ομάδα'} ${player.teamId}</span>` : '';
@@ -516,7 +675,8 @@
                     } else {
                         player.streak = 0;
                     }
-                    player.answeredQIdx = this.currentQuestionIdx;
+                    if (state.midGameBreak) player.audioBreakAnsweredQIdx = state.index;
+                    else player.answeredQIdx = this.currentQuestionIdx;
                     player.lastSeen = Date.now();
                     this.online.playersMap.set(player.id, player);
                     state.score = Number(player.score) || 0;
@@ -568,9 +728,20 @@
                 this.renderAudioQuizOnlineScoreboard();
                 const player = this.getCurrentActivePlayer();
                 if (player) {
-                    this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player }).then(accepted => {
-                        if (accepted) this.maybeAdvanceOnlineQuestion();
-                    });
+                    if (state.midGameBreak) {
+                        this.broadcastRoomEvent({
+                            type: 'AUDIO_BREAK_ANSWERED',
+                            breakId: state.breakId,
+                            audioBreakQuestionIdx: state.index,
+                            player
+                        }).then(accepted => {
+                            if (accepted) this.maybeAdvanceOnlineAudioBreak();
+                        });
+                    } else {
+                        this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player }).then(accepted => {
+                            if (accepted) this.maybeAdvanceOnlineQuestion();
+                        });
+                    }
                 }
             }
         },
@@ -626,6 +797,38 @@
             this.refreshAudioQuizLanguage();
         },
 
+        async playAudioQuizAudio() {
+            const state = this.audioQuizState;
+            const audio = document.getElementById('audio-quiz-audio');
+            if (!state || !audio || state.timerStarted || state.answered || state.timedOut) return;
+            const question = state.questions[state.index];
+            const expectedUrl = new URL(`/assets/audio-who/${encodeURIComponent(question.audio)}?v=1.5.8`, window.location.origin).href;
+            try {
+                if (audio.src !== expectedUrl) {
+                    audio.pause();
+                    audio.src = expectedUrl;
+                    audio.load();
+                }
+                audio.volume = 1;
+                audio.muted = false;
+                audio.currentTime = 0;
+                const result = audio.play();
+                if (result && typeof result.then === 'function') await result;
+                hide('audio-quiz-play', true);
+                hide('audio-quiz-skip-audio', true);
+                setText('audio-quiz-status', byLanguage(this, 'Αναπαράγεται το ηχητικό… ο χρόνος θα ξεκινήσει στο τέλος.', 'Playing the recording… the timer will start when it ends.'));
+            } catch (error) {
+                console.warn('Audio playback was blocked or failed:', error);
+                hide('audio-quiz-play', false);
+                hide('audio-quiz-skip-audio', false);
+                setText('audio-quiz-status', byLanguage(
+                    this,
+                    `Δεν ξεκίνησε η αναπαραγωγή (${error?.name || 'σφάλμα'}). Δοκίμασε το ▶ στο πρόγραμμα ή άνοιξε το αρχείο απευθείας από τον σύνδεσμο.`,
+                    `Playback did not start (${error?.name || 'error'}). Try the player controls or open the file directly using the link.`
+                ));
+            }
+        },
+
         replayAudioQuizAudio() {
             const state = this.audioQuizState;
             const audio = document.getElementById('audio-quiz-audio');
@@ -679,6 +882,10 @@
         },
 
         closeAudioQuiz() {
+            if (this.audioQuizState?.midGameBreak) {
+                this.showToast?.(this.language === 'en' ? 'The audio mini-round ends when all players have answered.' : 'Ο ηχητικός γύρος ολοκληρώνεται όταν απαντήσουν όλοι οι παίκτες.', 'info');
+                return;
+            }
             if (this.audioQuizState?.online && this.online.roomCode) {
                 if (this.online.status === 'finished') {
                     this.stopAudioQuiz();

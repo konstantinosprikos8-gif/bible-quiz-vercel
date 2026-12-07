@@ -163,6 +163,7 @@
             }
             this.timerResumeSeconds = null;
             this.persistAppState();
+            this.refreshInGameAudioBreakControl?.();
         },
 
         restoreAnsweredQuestionUI(selectedIdx) {

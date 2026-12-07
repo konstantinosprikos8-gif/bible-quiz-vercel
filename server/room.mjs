@@ -7,7 +7,7 @@ const MAX_QUESTIONS = 2000;
 // Heartbeats are sent every 20 seconds; after 60 seconds without one,
 // a roster entry is treated as disconnected for the answer barrier.
 const PLAYER_ACTIVE_WINDOW_MS = 60_000;
-const allowedEvents = new Set(['JOIN_REQUEST', 'PLAYER_ANSWERED', 'NEXT_QUESTION', 'START_GAME', 'FINISH_GAME']);
+const allowedEvents = new Set(['JOIN_REQUEST', 'PLAYER_ANSWERED', 'NEXT_QUESTION', 'START_GAME', 'FINISH_GAME', 'START_AUDIO_BREAK', 'AUDIO_BREAK_ANSWERED', 'NEXT_AUDIO_BREAK_QUESTION', 'END_AUDIO_BREAK']);
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
@@ -99,6 +99,11 @@ export async function handler(event) {
           throw e;
         }
         const isHost = data.hostUid === user.uid;
+        if (data.audioBreak?.active && !existing) {
+          const e = new Error('Έχει ξεκινήσει ο ηχητικός γύρος. Μπορείς να μπεις μόλις ολοκληρωθεί.');
+          e.statusCode = 409;
+          throw e;
+        }
         players[user.uid] = {
           ...player,
           isHost,
@@ -314,7 +319,7 @@ export async function handler(event) {
         if (eventSnap.exists) return { duplicate: true };
 
         const freshRoom = roomSnap.data();
-        const hostOnly = ['START_GAME', 'NEXT_QUESTION', 'FINISH_GAME'].includes(payload.type);
+        const hostOnly = ['START_GAME', 'NEXT_QUESTION', 'FINISH_GAME', 'START_AUDIO_BREAK', 'NEXT_AUDIO_BREAK_QUESTION', 'END_AUDIO_BREAK'].includes(payload.type);
         if (hostOnly && freshRoom.hostUid !== user.uid) {
           const e = new Error('Only the room host can send this event');
           e.statusCode = 403;
@@ -383,6 +388,133 @@ export async function handler(event) {
           payload.teamAssignments = safeTeamAssignments;
         }
 
+        // A host may start a short, individually scored audio mini-round during a classic match.
+        // Each participant plays the shared clue on their own device and submits their own answer.
+        if (payload.type === 'START_AUDIO_BREAK') {
+          if (freshRoom.status !== 'playing' || (freshRoom.gameType || 'classic') !== 'classic' || freshRoom.audioBreak?.active) {
+            const e = new Error('Ο ηχητικός γύρος μπορεί να ξεκινήσει μόνο κατά τη διάρκεια ενεργού κανονικού αγώνα.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const validAudioIds = new Set(['34', '32', '27', '22', '21', '17', '11', '2', '15', '13', '8', '35', '25', '5']);
+          const questionIds = Array.isArray(payload.questionIds)
+            ? payload.questionIds.slice(0, 5).map(value => String(value).slice(0, 40))
+            : [];
+          if (questionIds.length !== 5 || new Set(questionIds).size !== 5 || questionIds.some(value => {
+            const match = value.match(/^audio:(\d+)$/);
+            return !match || !validAudioIds.has(match[1]);
+          })) {
+            const e = new Error('Ο ηχητικός γύρος πρέπει να περιλαμβάνει 5 διαφορετικά από τα 14 διαθέσιμα ηχητικά.');
+            e.statusCode = 400;
+            throw e;
+          }
+          const activeEntries = Object.entries(freshRoom.players || {}).filter(([, member]) => {
+            const lastSeen = Number(member?.lastSeen) || 0;
+            return lastSeen > 0 && Date.now() - lastSeen <= PLAYER_ACTIVE_WINDOW_MS;
+          });
+          if (!activeEntries.length) {
+            const e = new Error('Δεν υπάρχουν ενεργοί παίκτες στο δωμάτιο.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const breakId = String(payload.breakId || eventId).slice(0, 100);
+          roomUpdate.audioBreak = {
+            active: true,
+            breakId,
+            questionIds,
+            currentQuestionIdx: 0,
+            timeLimit: 25,
+            scoring: 'individual',
+            startedAt: Date.now()
+          };
+          for (const uid of Object.keys(freshRoom.players || {})) {
+            roomUpdate[`players.${uid}.audioBreakAnsweredQIdx`] = -1;
+          }
+          payload.breakId = breakId;
+          payload.questionIds = questionIds;
+          payload.currentQuestionIdx = 0;
+          payload.timeLimit = 25;
+          payload.scoring = 'individual';
+        }
+
+        if (payload.type === 'AUDIO_BREAK_ANSWERED') {
+          const audioBreak = freshRoom.audioBreak;
+          if (freshRoom.status !== 'playing' || !audioBreak?.active) {
+            const e = new Error('Δεν υπάρχει ενεργός ηχητικός γύρος.');
+            e.statusCode = 409;
+            throw e;
+          }
+          if (String(payload.breakId || '') !== String(audioBreak.breakId || '')) {
+            const e = new Error('Ο ηχητικός γύρος έχει αλλάξει. Ανανεώστε την οθόνη.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const reportedIdx = Number(payload.audioBreakQuestionIdx);
+          const currentAudioIdx = Math.max(0, Number(audioBreak.currentQuestionIdx) || 0);
+          if (!Number.isInteger(reportedIdx) || reportedIdx !== currentAudioIdx) {
+            const e = new Error('Η απάντηση αφορά διαφορετικό ηχητικό στοιχείο.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const oldMarker = Number(player.audioBreakAnsweredQIdx ?? -1);
+          if (oldMarker >= currentAudioIdx) {
+            const e = new Error('Η απάντηση σε αυτό το ηχητικό έχει ήδη καταχωριστεί.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const answerPlayer = payload.player || {};
+          const safeScore = Number(answerPlayer.score);
+          const safeStreak = Number(answerPlayer.streak);
+          const safeCorrect = Number(answerPlayer.correct);
+          roomUpdate[`players.${user.uid}.audioBreakAnsweredQIdx`] = currentAudioIdx;
+          roomUpdate[`players.${user.uid}.lastSeen`] = Date.now();
+          if (Number.isFinite(safeScore)) roomUpdate[`players.${user.uid}.score`] = Math.max(0, Math.min(1000000, Math.trunc(safeScore)));
+          if (Number.isFinite(safeStreak)) roomUpdate[`players.${user.uid}.streak`] = Math.max(0, Math.min(100, Math.trunc(safeStreak)));
+          if (Number.isFinite(safeCorrect)) roomUpdate[`players.${user.uid}.correct`] = Math.max(0, Math.min(MAX_QUESTIONS, Math.trunc(safeCorrect)));
+          payload.audioBreakQuestionIdx = currentAudioIdx;
+        }
+
+        if (payload.type === 'NEXT_AUDIO_BREAK_QUESTION' || payload.type === 'END_AUDIO_BREAK') {
+          const audioBreak = freshRoom.audioBreak;
+          if (freshRoom.status !== 'playing' || !audioBreak?.active) {
+            const e = new Error('Δεν υπάρχει ενεργός ηχητικός γύρος.');
+            e.statusCode = 409;
+            throw e;
+          }
+          if (String(payload.breakId || '') !== String(audioBreak.breakId || '')) {
+            const e = new Error('Ο ηχητικός γύρος έχει αλλάξει.');
+            e.statusCode = 409;
+            throw e;
+          }
+          const audioIdx = Math.max(0, Number(audioBreak.currentQuestionIdx) || 0);
+          const now = Date.now();
+          const activePlayers = Object.values(freshRoom.players || {}).filter(member => {
+            const lastSeen = Number(member?.lastSeen) || 0;
+            return lastSeen > 0 && now - lastSeen <= PLAYER_ACTIVE_WINDOW_MS;
+          });
+          if (!activePlayers.length || activePlayers.some(member => Number(member.audioBreakAnsweredQIdx ?? -1) !== audioIdx)) {
+            const e = new Error('Περίμενε να απαντήσουν όλοι οι ενεργοί παίκτες στο ηχητικό στοιχείο.');
+            e.statusCode = 409;
+            throw e;
+          }
+          if (payload.type === 'NEXT_AUDIO_BREAK_QUESTION') {
+            const requestedIdx = Number(payload.qIdx);
+            const total = Array.isArray(audioBreak.questionIds) ? audioBreak.questionIds.length : 0;
+            if (!Number.isInteger(requestedIdx) || requestedIdx !== audioIdx + 1 || requestedIdx >= total) {
+              const e = new Error('Δεν είναι έγκυρη η επόμενη ηχητική ερώτηση.');
+              e.statusCode = 400;
+              throw e;
+            }
+            roomUpdate['audioBreak.currentQuestionIdx'] = requestedIdx;
+            payload.qIdx = requestedIdx;
+          } else {
+            roomUpdate.audioBreak = null;
+            for (const uid of Object.keys(freshRoom.players || {})) {
+              roomUpdate[`players.${uid}.audioBreakAnsweredQIdx`] = -1;
+            }
+          }
+        }
+
         // Record a player's answer, answer index, score and heartbeat in the same
         // transaction as the event. This is the source of truth for the answer barrier.
         if (payload.type === 'PLAYER_ANSWERED') {
@@ -409,6 +541,11 @@ export async function handler(event) {
         }
 
         if (payload.type === 'NEXT_QUESTION' || payload.type === 'FINISH_GAME') {
+          if (freshRoom.audioBreak?.active) {
+            const e = new Error('Ο ηχητικός mini-γύρος βρίσκεται σε εξέλιξη.');
+            e.statusCode = 409;
+            throw e;
+          }
           if (freshRoom.status !== 'playing') {
             const e = new Error('Το δωμάτιο δεν βρίσκεται σε ενεργό παιχνίδι.');
             e.statusCode = 409;
@@ -478,9 +615,28 @@ export async function handler(event) {
             id: player.id,
             name: player.name,
             avatar: player.avatar,
-            teamId: player.teamId === 'A' || player.teamId === 'B' ? player.teamId : null
+            teamId: player.teamId === 'A' || player.teamId === 'B' ? player.teamId : null,
+            audioBreakAnsweredQIdx: payload.type === 'AUDIO_BREAK_ANSWERED'
+              ? Math.max(-1, Math.min(5, Number(payload.audioBreakQuestionIdx) || 0))
+              : Number.isInteger(player.audioBreakAnsweredQIdx) ? player.audioBreakAnsweredQIdx : -1
           };
         }
+        if (payload.type === 'START_AUDIO_BREAK') {
+          safePayload.breakId = String(payload.breakId || '');
+          safePayload.questionIds = Array.isArray(payload.questionIds) ? payload.questionIds.slice(0, 5) : [];
+          safePayload.currentQuestionIdx = 0;
+          safePayload.timeLimit = 25;
+          safePayload.scoring = 'individual';
+        }
+        if (payload.type === 'AUDIO_BREAK_ANSWERED') {
+          safePayload.breakId = String(payload.breakId || '');
+          safePayload.audioBreakQuestionIdx = Math.max(0, Math.min(4, Number(payload.audioBreakQuestionIdx) || 0));
+        }
+        if (payload.type === 'NEXT_AUDIO_BREAK_QUESTION') {
+          safePayload.breakId = String(payload.breakId || '');
+          safePayload.qIdx = Math.max(0, Math.min(4, Number(payload.qIdx) || 0));
+        }
+        if (payload.type === 'END_AUDIO_BREAK') safePayload.breakId = String(payload.breakId || '');
 
         tx.update(ref, roomUpdate);
         tx.create(eventRef, safePayload);

@@ -30,7 +30,10 @@ for (const question of questions) {
 
 const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 assert.ok(html.includes('id="view-audio-quiz"'), 'Audio quiz view is missing.');
-assert.ok(html.includes('onclick="app.startAudioQuiz()"'), 'Home menu does not start the audio quiz.');
+const homeStart = html.indexOf('id="view-home"');
+const setupStart = html.indexOf('id="view-setup"', homeStart);
+assert.ok(homeStart >= 0 && setupStart > homeStart && !html.slice(homeStart, setupStart).includes('app.startAudioQuiz()'), 'The audio round must not appear on the home page.');
+assert.ok(html.includes('id="game-audio-break-control"'), 'The audio mini-round must be available inside the active online game.');
 assert.ok(html.includes('/assets/js/app/audio-quiz.v1.js'), 'Audio quiz script is not loaded.');
 
 const appCode = fs.readFileSync(path.join(root, 'public/assets/js/app/audio-quiz.v1.js'), 'utf8');
