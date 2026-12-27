@@ -146,6 +146,12 @@
             async writeLeaderboardEntry(_entryId, entry) { return this.api('/api/leaderboard', { ...entry, runId: entry.id, correct: entry.correct, totalQuestions: entry.totalQuestions }); },
             async submitQuestionSuggestion(suggestion) { return this.api('/api/suggestions', { action: 'submit', suggestion }); },
             async saveStudyMatch(match) { return this.api('/api/study', { action: 'save', match }); },
+            async getAiStudyHealth() {
+                const response = await fetch('/api/ai-study', { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || `Σφάλμα ελέγχου AI (${response.status})`);
+                return data;
+            },
             async askAiStudy(payload) { return this.api('/api/ai-study', payload, 30000); },
             async fetchPersonalStudy() {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');

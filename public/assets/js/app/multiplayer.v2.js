@@ -371,7 +371,7 @@
                     currentQuestionIdx: Number(msg.currentQuestionIdx) || 0,
                     timeLimit: Number(msg.timeLimit) || 25,
                     scoring: 'individual',
-                    resumeQuestionIdx: Number(msg.resumeQuestionIdx) || 15
+                    resumeQuestionIdx: Number.isInteger(Number(msg.resumeQuestionIdx)) ? Number(msg.resumeQuestionIdx) : this.currentQuestionIdx
                 });
                 return;
             } else if (msg.type === 'AUDIO_BREAK_ANSWERED' && msg.player) {
@@ -388,7 +388,7 @@
                 }
                 return;
             } else if (msg.type === 'END_AUDIO_BREAK') {
-                if (!msg.breakId || msg.breakId === this.online.audioBreakId) this.restoreOnlineAudioBreak?.(Number(msg.resumeQuestionIdx) || 15);
+                if (!msg.breakId || msg.breakId === this.online.audioBreakId) this.restoreOnlineAudioBreak?.(Number.isInteger(Number(msg.resumeQuestionIdx)) ? Number(msg.resumeQuestionIdx) : this.currentQuestionIdx);
                 return;
             }
         

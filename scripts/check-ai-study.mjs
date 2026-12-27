@@ -24,7 +24,18 @@ assert.ok(server.includes('MAX_REQUESTS_PER_HOUR = 18'), 'The endpoint must enfo
 assert.ok(server.includes('MAX_MESSAGE_CHARS = 1000'), 'The endpoint must cap user input length.');
 assert.ok(server.includes("const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';"), "The default must use NVIDIA Nemotron.");
 assert.ok(server.includes('function configuredModel()'), 'The model choice must have a safe default when its environment variable is blank.');
-assert.ok(!frontend.includes('NVIDIA_API_KEY'), 'The NVIDIA key must never be embedded in the frontend module.');
+assert.ok(!frontend.includes('process.env.NVIDIA_API_KEY') && !bridge.includes('process.env.NVIDIA_API_KEY'), 'The NVIDIA secret must never be read from frontend code.');
+assert.ok(server.includes('function healthResponse()') && server.includes('nvidiaApiKeyConfigured') && server.includes('firebaseAdminConfigured'), 'The health check must reveal configuration status only, never secret values.');
+
+assert.ok(server.includes('function hasValidFirebaseAdminShape()') && server.includes('account.project_id && account.client_email && account.private_key'), 'The AI health check must verify the Firebase Admin secret JSON shape without exposing it.');
+assert.ok(server.includes('The variable FIREBASE_SERVICE_ACCOUNT') || server.includes('FIREBASE_SERVICE_ACCOUNT λείπει ή δεν έχει έγκυρη μορφή JSON'), 'The AI route must give a clear configuration error when Firebase Admin credentials are absent or malformed.');
+assert.ok(server.includes('Keep the timeout active while the response body is being read as well.'), 'The NVIDIA timeout must cover reading the response body.');
+assert.ok(html.includes('Για τα προσωπικά σχόλια AI αποστέλλονται στη NVIDIA'), 'The result screen must disclose the data used for per-player AI feedback.');
+
+assert.ok(server.includes("body.action === 'game-feedback'") && server.includes('FEEDBACK_PROMPT'), 'The backend must generate personalized end-of-game feedback.');
+assert.ok(server.includes("body.action === 'study-guidance'") && server.includes('GUIDANCE_PROMPT'), 'The backend must generate verse guidance based on verified references.');
+assert.ok(fs.readFileSync('public/assets/js/app/gameplay.v2.js', 'utf8').includes('generateAiPlayerFeedback'), 'Every match results screen must request per-player AI feedback.');
+assert.ok(html.includes('id="results-ai-feedback"'), 'The results UI must provide a per-player AI feedback area.');
 assert.ok(sw.includes('/assets/js/app/study-ai.v1.js'), 'The service worker must precache the AI study module.');
 assert.equal(vercel.functions?.['api/ai-study.mjs']?.maxDuration, 30, 'The AI route must have a 30-second execution cap.');
 

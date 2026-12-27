@@ -4,6 +4,8 @@
     if (!window.BibleQuizApp) throw new Error("BibleQuizApp core must load before feature modules.");
     Object.assign(window.BibleQuizApp.prototype, {
         beginStudyTracking() {
+            this.resultAnswerLogs = {};
+            this.aiStudyGuidanceLoaded = false;
             this.studyAnswers = [];
             this.studyMode = this.mode;
             this.studyMatchId = `match_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
@@ -149,6 +151,7 @@
                 <section class="space-y-3"><div><h4 class="font-extrabold text-jw-navy">📝 Ερωτήσεις που χρειάζονται επανάληψη</h4><p class="text-xs text-jw-muted">Βλέπεις τη δική σου απάντηση, τη σωστή απάντηση και τη βιβλική παραπομπή.</p></div>${mistakeHtml}</section>
                 <div class="flex justify-end"><button type="button" onclick="app.loadPersonalStudy()" class="px-4 py-2.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold">🔄 Ανανέωση στοιχείων</button></div>
                 `;
+            if (!this.aiStudyGuidanceLoaded) window.setTimeout(() => this.generateAiStudyGuidance?.(false), 80);
         }
     });
 })();

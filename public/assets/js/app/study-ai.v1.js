@@ -17,6 +17,17 @@
                         <span class="shrink-0 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-600">NVIDIA AI</span>
                     </div>
 
+                    <section class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3" aria-labelledby="ai-study-guidance-title">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h5 id="ai-study-guidance-title" class="font-extrabold text-jw-navy text-sm">📖 Προτεινόμενη Γραφική Μελέτη</h5>
+                                <p class="text-[11px] text-slate-600">Προτάσεις εδαφίων με βάση τα δικά σου λάθη και τις παραπομπές των ερωτήσεων.</p>
+                            </div>
+                            <button id="ai-study-guidance-button" type="button" onclick="app.generateAiStudyGuidance(true)" class="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-2 text-[11px] font-extrabold disabled:opacity-50">Πρότεινέ μου εδάφια</button>
+                        </div>
+                        <div id="ai-study-guidance-output" class="rounded-xl bg-white/80 border border-emerald-100 p-3 text-xs leading-relaxed text-slate-700 whitespace-pre-line" aria-live="polite">Θα εμφανιστούν συγκεκριμένα εδάφια, τι να προσέξεις και γιατί να τα διαβάσεις.</div>
+                    </section>
+
                     <div id="ai-study-messages" class="ai-study-chat-log" role="log" aria-live="polite" aria-relevant="additions">
                         ${messagesHtml || '<div class="ai-study-message ai-study-message-assistant"><span class="ai-study-message-label">AI Βοηθός</span>Γεια σου! Μπορούμε να μελετήσουμε ένα βιβλικό θέμα ή να ξεκινήσουμε από τις ερωτήσεις που σε δυσκόλεψαν. Τι θα ήθελες να εξετάσουμε πρώτα;</div>'}
                     </div>
@@ -35,6 +46,7 @@
                             <button id="ai-study-send" type="button" onclick="app.sendAiStudyMessage()" class="rounded-xl bg-jw-navy hover:bg-jw-blue text-white px-5 py-2.5 text-xs font-extrabold transition disabled:opacity-50 disabled:cursor-not-allowed">Αποστολή</button>
                         </div>
                         <p id="ai-study-status" class="ai-study-status text-[11px] text-jw-muted" aria-live="polite">Οι απαντήσεις δημιουργούνται από AI και χρειάζονται επαλήθευση στη Γραφή και στο jw.org.</p>
+                        <button type="button" onclick="app.checkAiStudyConfiguration()" class="text-[11px] font-bold text-jw-blue underline underline-offset-2">Έλεγχος σύνδεσης AI</button>
                     </div>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Ανεξάρτητη λειτουργία με AI, όχι επίσημη υπηρεσία ή εφαρμογή του jw.org. Το μήνυμα και περιορισμένα στατιστικά μελέτης αποστέλλονται στη NVIDIA για τη δημιουργία απάντησης. Μην εισάγεις προσωπικά ή ευαίσθητα στοιχεία.</p>
                 </section>`;
@@ -98,6 +110,54 @@
             this.sendAiStudyMessage();
         },
 
+        async ensureAiStudyBackend(bridge) {
+            if (!bridge.enabled) {
+                const ready = await bridge.init();
+                if (!ready) throw new Error('Δεν ολοκληρώθηκε η σύνδεση Firebase στον browser. Έλεγξε το Firebase configuration και δοκίμασε ξανά.');
+            }
+            const health = await bridge.getAiStudyHealth();
+            if (!health.firebaseAdminConfigured) throw new Error('Το AI δεν μπορεί να πιστοποιήσει τον χρήστη: λείπει ή δεν έχει έγκυρη μορφή JSON η μεταβλητή FIREBASE_SERVICE_ACCOUNT στο Vercel Preview. Πρόσθεσε εκεί το Firebase Admin Secret που χρησιμοποιεί το online παιχνίδι.');
+            if (!health.nvidiaApiKeyConfigured) throw new Error('Λείπει το NVIDIA_API_KEY από τις μεταβλητές του Vercel Preview.');
+            if (health.environment === 'production' && !health.productionAiAllowed) throw new Error('Το AI είναι ενεργοποιημένο μόνο στο Preview. Άνοιξε τη δοκιμαστική διεύθυνση Vercel, όχι τη δημόσια Production ιστοσελίδα.');
+            return health;
+        },
+
+        async checkAiStudyConfiguration() {
+            const bridge = window.__JW_CLOUD_BRIDGE__;
+            if (!bridge) { this.setAiStudyStatus('Δεν φορτώθηκε η σύνδεση Firebase. Κάνε ανανέωση της σελίδας.', true); return; }
+            this.setAiStudyStatus('Έλεγχος ρυθμίσεων AI…');
+            try {
+                const health = await this.ensureAiStudyBackend(bridge);
+                this.setAiStudyStatus(`Η ρύθμιση φαίνεται σωστή (${health.model}, ${health.environment}). Θα δοκιμαστεί πραγματική κλήση όταν στείλεις μήνυμα.`);
+            } catch (error) {
+                this.setAiStudyStatus(error.message || 'Δεν ήταν δυνατός ο έλεγχος του AI.', true);
+            }
+        },
+
+        async generateAiStudyGuidance(force = false) {
+            if (this.aiStudyGuidanceBusy || (this.aiStudyGuidanceLoaded && !force)) return;
+            const output = document.getElementById('ai-study-guidance-output');
+            const button = document.getElementById('ai-study-guidance-button');
+            if (!output) return;
+            const bridge = window.__JW_CLOUD_BRIDGE__;
+            if (!bridge) { output.textContent = 'Δεν είναι διαθέσιμη η σύνδεση. Κάνε ανανέωση της σελίδας.'; return; }
+            this.aiStudyGuidanceBusy = true;
+            if (button) { button.disabled = true; button.textContent = 'Ετοιμάζω…'; }
+            output.textContent = 'Η AI εξετάζει τα πρόσφατα λάθη και τις διαθέσιμες βιβλικές παραπομπές…';
+            try {
+                await this.ensureAiStudyBackend(bridge);
+                const result = await bridge.askAiStudy({ action: 'study-guidance', context: this.buildAiStudyContext() });
+                if (!result?.reply) throw new Error('Δεν δημιουργήθηκαν προτάσεις εδαφίων. Δοκίμασε ξανά.');
+                output.textContent = result.reply;
+                this.aiStudyGuidanceLoaded = true;
+            } catch (error) {
+                output.textContent = error?.message || 'Δεν ήταν δυνατή η δημιουργία προτάσεων μελέτης.';
+            } finally {
+                this.aiStudyGuidanceBusy = false;
+                if (button) { button.disabled = false; button.textContent = 'Ανανέωση προτάσεων'; }
+            }
+        },
+
         async sendAiStudyMessage() {
             if (this.aiStudyBusy) return;
             const input = document.getElementById('ai-study-input');
@@ -126,10 +186,7 @@
             this.renderAiStudyMessages();
 
             try {
-                if (!bridge.enabled) {
-                    const ready = await bridge.init();
-                    if (!ready) throw new Error('Δεν ολοκληρώθηκε η σύνδεση Firebase. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
-                }
+                await this.ensureAiStudyBackend(bridge);
                 const result = await bridge.askAiStudy({
                     message,
                     history,

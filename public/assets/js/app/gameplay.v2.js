@@ -15,6 +15,8 @@
             this.timeLimit = 12;
             this.survivalLives = 3;
             this.survivalWrongAnswers = 0;
+            this.soloAudioBreakUsed = false;
+            this.localAudioBreakUsed = false;
             if (this.survivalFinishTimer) clearTimeout(this.survivalFinishTimer);
             this.survivalFinishTimer = null;
             this.sessionBestStreak = 0;
@@ -69,6 +71,7 @@
             this.sessionBestStreak = 0;
             this.gameMode = 'classic';
             this.soloAudioBreakUsed = false;
+            this.localAudioBreakUsed = false;
             this.survivalLives = 3;
             this.survivalWrongAnswers = 0;
             if (this.survivalFinishTimer) clearTimeout(this.survivalFinishTimer);
@@ -91,6 +94,7 @@
             this.fiftyFiftyHidden = null;
             if (this.mode === 'solo') this.beginStudyTracking();
             else {
+                this.resultAnswerLogs = {};
                 this.studyAnswers = [];
                 this.studyMatchId = null;
                 this.studyMode = null;
@@ -195,9 +199,12 @@
             document.getElementById('game-online-wait-status').classList.add('hidden');
         
             // Κουμπιά Βοηθημάτων
-            document.getElementById('lifeline-5050').disabled = this.lifelines.fifty;
-            document.getElementById('lifeline-hint').disabled = this.lifelines.hint;
-            document.getElementById('lifeline-swap').disabled = this.lifelines.swap || this.unusedQuestionPool.length === 0;
+            const fiftyButton = document.getElementById('lifeline-5050');
+            if (fiftyButton) fiftyButton.disabled = !!this.lifelines.fifty || this.hasAnsweredCurrent;
+            const hintButton = document.getElementById('lifeline-hint');
+            if (hintButton) hintButton.disabled = !!this.lifelines.hint || this.hasAnsweredCurrent;
+            const swapButton = document.getElementById('lifeline-swap');
+            if (swapButton) swapButton.disabled = !!this.lifelines.swap || this.unusedQuestionPool.length === 0 || this.hasAnsweredCurrent;
         
             // Επιλογές Απάντησης
             const letters = this.language === 'en' ? ['A', 'B', 'C', 'D'] : ['Α', 'Β', 'Γ', 'Δ'];
@@ -372,36 +379,43 @@
 
         useLifeline5050() {
             if (this.hasAnsweredCurrent || this.lifelines?.fifty) return;
-            const q = this.activeQuestions[this.currentQuestionIdx];
-            const options = Array.isArray(q?.options) ? q.options : [];
+            const q = this.activeQuestions?.[this.currentQuestionIdx];
+            const displayQ = q && this.getLocalizedQuestion ? this.getLocalizedQuestion(q) : q;
+            const options = Array.isArray(displayQ?.options) ? displayQ.options : (Array.isArray(q?.options) ? q.options : []);
             const correctIndex = Number(q?.correct);
             const wrongIndices = options.map((_, i) => i).filter(i => i !== correctIndex);
-            if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length || wrongIndices.length < 2) {
+            if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length || wrongIndices.length < 1) {
                 this.showToast(this.language === 'en' ? '50:50 is unavailable for this question.' : 'Το 50:50 δεν είναι διαθέσιμο σε αυτή την ερώτηση.', 'warning');
                 return;
             }
-            const toHide = this.shuffleArray(wrongIndices).slice(0, 2);
+            // With four choices remove two; with true/false or three-choice questions
+            // remove as many wrong choices as actually exist (at least one).
+            const hiddenCount = Math.min(2, wrongIndices.length);
+            const requestedToHide = this.shuffleArray(wrongIndices).slice(0, hiddenCount);
+            const toHide = requestedToHide.filter(idx => !!document.getElementById(`opt-btn-${idx}`));
+            if (!toHide.length) {
+                this.showToast(this.language === 'en' ? 'The answer choices are still loading. Try 50:50 again.' : 'Οι επιλογές απάντησης φορτώνουν ακόμη. Δοκίμασε ξανά το 50:50.', 'warning');
+                return;
+            }
             this.lifelines.fifty = true;
             this.fiftyFiftyHidden = { questionId: String(q.id), indices: toHide };
             this.sound.playLifeline();
             const lifelineButton = document.getElementById('lifeline-5050');
             if (lifelineButton) lifelineButton.disabled = true;
-            // Use the native hidden attribute as well as the CSS class so the
-            // eliminated answers are removed consistently on desktop and mobile.
             toHide.forEach(idx => {
                 const btn = document.getElementById(`opt-btn-${idx}`);
-                if (btn) {
-                    btn.hidden = true;
-                    btn.disabled = true;
-                    btn.classList.add('hidden');
-                    btn.style.setProperty('display', 'none', 'important');
-                    btn.setAttribute('aria-hidden', 'true');
-                }
+                if (!btn) return;
+                btn.hidden = true;
+                btn.disabled = true;
+                btn.classList.add('hidden');
+                btn.style.setProperty('display', 'none', 'important');
+                btn.setAttribute('aria-hidden', 'true');
+                btn.tabIndex = -1;
             });
             this.persistAppState?.();
             this.showToast(this.language === 'en'
-                ? '✂️ 50:50: Two incorrect answers were removed!'
-                : '✂️ 50:50: Αφαιρέθηκαν 2 λανθασμένες απαντήσεις!', 'info');
+                ? `✂️ 50:50: ${hiddenCount} incorrect answer${hiddenCount === 1 ? '' : 's'} removed!`
+                : `✂️ 50:50: Αφαιρέθηκε/Αφαιρέθηκαν ${hiddenCount} λανθασμένη/ες απάντηση/εις!`, 'info');
         },
 
         useLifelineHint() {
@@ -442,22 +456,25 @@
             const correctIdx = Number(q.correct);
             const isCorrect = selectedIdx === correctIdx;
             const player = this.getCurrentActivePlayer();
-            if (['solo', 'online'].includes(this.mode)) {
-                this.studyAnswers.push({
-                    questionId: String(q.id ?? this.currentQuestionIdx).slice(0, 80),
-                    question: String(displayQ.question || q.question || '').slice(0, 500),
-                    options: Array.isArray(displayOptions) ? displayOptions.slice(0, 4).map(x => String(x || '').slice(0, 180)) : [],
-                    selectedIdx: Number.isInteger(selectedIdx) ? selectedIdx : -1,
-                    correctIdx,
-                    selectedAnswer: selectedIdx >= 0 ? String(displayOptions?.[selectedIdx] || '') : (this.language === 'en' ? 'Not answered (time expired)' : 'Δεν απαντήθηκε (έληξε ο χρόνος)'),
-                    correctAnswer: String(displayOptions?.[correctIdx] || ''),
-                    reference: String(displayQ.reference || q.reference || '').slice(0, 100),
-                    explanation: String(displayQ.explanation || q.explanation || '').slice(0, 500),
-                    category: String(displayQ.category || q.category || '').slice(0, 100),
-                    difficulty: ['easy', 'medium', 'hard'].includes(q.difficulty) ? q.difficulty : 'medium',
-                    isCorrect
-                });
-            }
+            const answerLog = {
+                questionId: String(q.id ?? this.currentQuestionIdx).slice(0, 80),
+                question: String(displayQ.question || q.question || '').slice(0, 500),
+                options: Array.isArray(displayOptions) ? displayOptions.slice(0, 4).map(x => String(x || '').slice(0, 180)) : [],
+                selectedIdx: Number.isInteger(selectedIdx) ? selectedIdx : -1,
+                correctIdx,
+                selectedAnswer: selectedIdx >= 0 ? String(displayOptions?.[selectedIdx] || '') : (this.language === 'en' ? 'Not answered (time expired)' : 'Δεν απαντήθηκε (έληξε ο χρόνος)'),
+                correctAnswer: String(displayOptions?.[correctIdx] || ''),
+                reference: String(displayQ.reference || q.reference || '').slice(0, 100),
+                explanation: String(displayQ.explanation || q.explanation || '').slice(0, 500),
+                category: String(displayQ.category || q.category || '').slice(0, 100),
+                difficulty: ['easy', 'medium', 'hard'].includes(q.difficulty) ? q.difficulty : 'medium',
+                isCorrect
+            };
+            if (!this.resultAnswerLogs || typeof this.resultAnswerLogs !== 'object') this.resultAnswerLogs = {};
+            const resultPlayerId = String(player?.id || (this.mode === 'solo' ? 'solo' : this.mode === 'online' ? this.online?.myId : 'local-player'));
+            if (!Array.isArray(this.resultAnswerLogs[resultPlayerId])) this.resultAnswerLogs[resultPlayerId] = [];
+            this.resultAnswerLogs[resultPlayerId].push(answerLog);
+            if (['solo', 'online'].includes(this.mode)) this.studyAnswers.push(answerLog);
             const diffMult = (this.difficultyMeta[q.difficulty]?.mult) || 1.0;
         
             let pointsEarned = 0;
@@ -546,7 +563,7 @@
                 waitStatus.textContent = this.language === 'en' ? '⏳ Your answer has been recorded. Waiting for the other players to finish...' : '⏳ Η απάντησή σας καταχωρίστηκε. Περιμένουμε να ολοκληρώσουν και οι υπόλοιποι παίκτες...';
                 // The answer event is the authoritative acknowledgement. The server
                 // persists the answer marker and score atomically before advancing.
-                this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player: player }).then(accepted => {
+                this.broadcastRoomEvent({ type: 'PLAYER_ANSWERED', player: player, answerSummary: { question: answerLog.question, reference: answerLog.reference, selectedAnswer: answerLog.selectedAnswer, correctAnswer: answerLog.correctAnswer, isCorrect: answerLog.isCorrect } }).then(accepted => {
                     if (accepted) this.maybeAdvanceOnlineQuestion();
                 });
             } else {
@@ -589,18 +606,6 @@
                 this.online.advanceRequestInFlight = true;
                 this.online.advancing = true;
                 const nextIdx = this.currentQuestionIdx + 1;
-                // The host inserts one synchronized five-question audio round after
-                // question 15, but only when the match contains at least 16 questions.
-                if (nextIdx === 15 && this.activeQuestions.length > 15 && !this.online.audioBreakUsed) {
-                    let startedAudioBreak = false;
-                    try {
-                        startedAudioBreak = await this.startOnlineAudioBreakAsHost?.({ resumeQuestionIdx: nextIdx }) === true;
-                    } finally {
-                        this.online.advanceRequestInFlight = false;
-                        this.online.advancing = false;
-                    }
-                    if (startedAudioBreak) return;
-                }
                 const playersList = this.getOnlineActivePlayersArray();
                 let movedToNextQuestion = false;
                 try {
@@ -785,6 +790,75 @@
                 </div>
             `;
             this.showView('results');
+            if (!options.restore) this.generateAiPlayerFeedback?.(ranking);
+        },
+
+        async generateAiPlayerFeedback(ranking) {
+            const host = document.getElementById('results-ai-feedback');
+            if (!host) return;
+            host.innerHTML = '<div class="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">✨ Η AI ετοιμάζει ένα προσωπικό σχόλιο για κάθε παίκτη…</div>';
+            try {
+                const bridge = window.__JW_CLOUD_BRIDGE__;
+                if (!bridge) throw new Error('Δεν φορτώθηκε η σύνδεση Firebase.');
+                if (!bridge.enabled && !(await bridge.init())) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
+                const health = await bridge.getAiStudyHealth();
+                if (!health.firebaseAdminConfigured) throw new Error('Λείπει ή δεν έχει έγκυρη μορφή JSON η μεταβλητή FIREBASE_SERVICE_ACCOUNT στο Vercel Preview.');
+                if (!health.nvidiaApiKeyConfigured) throw new Error('Λείπει το NVIDIA_API_KEY στο Vercel Preview.');
+                if (health.environment === 'production' && !health.productionAiAllowed) throw new Error('Η AI λειτουργία είναι σε δοκιμαστικό Preview, όχι στη δημόσια Production έκδοση.');
+
+                const players = (Array.isArray(ranking) ? ranking : []).slice(0, 8).map((player, index) => {
+                    const playerId = String(player?.id || (this.mode === 'solo' ? 'solo' : `player-${index + 1}`));
+                    const logs = Array.isArray(this.resultAnswerLogs?.[playerId]) ? this.resultAnswerLogs[playerId] : [];
+                    const total = logs.length || Number(player?.totalAnswered) || (this.activeQuestions?.length || 0) + ((this.mode === 'online' ? this.online?.audioBreakUsed : (this.soloAudioBreakUsed || this.localAudioBreakUsed)) ? 5 : 0);
+                    const correct = logs.length ? logs.filter(item => item.isCorrect).length : Math.max(0, Number(player?.correct) || 0);
+                    const localMistakes = logs.filter(item => !item.isCorrect).slice(-3).map(item => ({
+                        reference: item.reference,
+                        question: item.question,
+                        selectedAnswer: item.selectedAnswer,
+                        correctAnswer: item.correctAnswer
+                    }));
+                    const mistakes = localMistakes.length ? localMistakes : (Array.isArray(player?.recentMistakes) ? player.recentMistakes.slice(-3) : []);
+                    return {
+                        playerId,
+                        name: player?.name || `Παίκτης ${index + 1}`,
+                        correct,
+                        total: Math.max(1, total),
+                        score: Number(player?.score) || 0,
+                        streak: Number(player?.streak) || 0,
+                        mistakes
+                    };
+                });
+                const result = await bridge.askAiStudy({ action: 'game-feedback', players });
+                const feedback = new Map((Array.isArray(result?.feedback) ? result.feedback : []).map(item => [String(item.playerId), String(item.message || '')]));
+                host.replaceChildren();
+                const heading = document.createElement('h3');
+                heading.className = 'font-extrabold text-jw-navy text-base';
+                heading.textContent = '✨ Μήνυμα της AI για κάθε παίκτη';
+                host.appendChild(heading);
+                players.forEach((player, index) => {
+                    const card = document.createElement('article');
+                    card.className = 'rounded-2xl border border-violet-200 bg-violet-50/70 p-4 space-y-1';
+                    const title = document.createElement('div');
+                    title.className = 'font-extrabold text-jw-navy text-sm';
+                    title.textContent = `${player.name} · ${player.correct}/${player.total} σωστές`;
+                    const message = document.createElement('p');
+                    message.className = 'text-sm leading-relaxed text-violet-950';
+                    message.textContent = feedback.get(player.playerId) || 'Καλή προσπάθεια! Κάθε ερώτηση είναι μια ευκαιρία για λίγη ακόμη γνώση.';
+                    card.append(title, message);
+                    host.appendChild(card);
+                });
+            } catch (error) {
+                host.innerHTML = '';
+                const message = document.createElement('p');
+                message.className = 'text-xs text-rose-800';
+                message.textContent = `Δεν δημιουργήθηκαν τα AI σχόλια: ${error?.message || 'Άγνωστο σφάλμα.'}`;
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'mt-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-extrabold text-white';
+                retry.textContent = 'Δοκιμή ξανά';
+                retry.addEventListener('click', () => this.generateAiPlayerFeedback?.(ranking));
+                host.append(message, retry);
+            }
         },
 
         async submitSoloScoreToLeaderboard() {

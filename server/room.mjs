@@ -9,6 +9,30 @@ const MAX_QUESTIONS = 2000;
 const PLAYER_ACTIVE_WINDOW_MS = 60_000;
 const allowedEvents = new Set(['JOIN_REQUEST', 'PLAYER_ANSWERED', 'NEXT_QUESTION', 'START_GAME', 'FINISH_GAME', 'START_AUDIO_BREAK', 'AUDIO_BREAK_ANSWERED', 'NEXT_AUDIO_BREAK_QUESTION', 'END_AUDIO_BREAK']);
 
+function cleanAnswerSummary(value) {
+  const summary = value && typeof value === 'object' ? value : {};
+  const clean = (input, max) => String(input ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return {
+    question: clean(summary.question, 180),
+    reference: clean(summary.reference, 90),
+    selectedAnswer: clean(summary.selectedAnswer, 90),
+    correctAnswer: clean(summary.correctAnswer, 90),
+    isCorrect: summary.isCorrect === true
+  };
+}
+
+function nextPlayerPerformance(player, summary, eventMarker) {
+  const old = player?.performance && typeof player.performance === 'object' ? player.performance : {};
+  if (String(old.lastEventMarker || '') === eventMarker) return null;
+  const recentMistakes = Array.isArray(old.recentMistakes) ? old.recentMistakes.slice(-3) : [];
+  if (!summary.isCorrect) recentMistakes.push(summary);
+  return {
+    totalAnswered: Math.min(MAX_QUESTIONS + 5, Math.max(0, Number(old.totalAnswered) || 0) + 1),
+    recentMistakes: recentMistakes.slice(-3),
+    lastEventMarker: eventMarker
+  };
+}
+
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -33,6 +57,7 @@ export async function handler(event) {
         score: 0,
         streak: 0,
         correct: 0,
+        performance: { totalAnswered: 0, recentMistakes: [], lastEventMarker: '' },
         answeredQIdx: -1,
         isHost: action === 'create',
         lastSeen: Date.now(),
@@ -112,6 +137,7 @@ export async function handler(event) {
           score: Number(existing?.score) || 0,
           streak: Number(existing?.streak) || 0,
           correct: Number(existing?.correct) || 0,
+          performance: existing?.performance && typeof existing.performance === 'object' ? existing.performance : { totalAnswered: 0, recentMistakes: [], lastEventMarker: '' },
           answeredQIdx: Number.isInteger(existing?.answeredQIdx) ? existing.answeredQIdx : -1,
           lastSeen: now,
           connected: true
@@ -169,6 +195,7 @@ export async function handler(event) {
           update[`players.${uid}.score`] = 0;
           update[`players.${uid}.streak`] = 0;
           update[`players.${uid}.correct`] = 0;
+          update[`players.${uid}.performance`] = { totalAnswered: 0, recentMistakes: [], lastEventMarker: '' };
           update[`players.${uid}.answeredQIdx`] = -1;
           update[`players.${uid}.teamId`] = null;
           update[`players.${uid}.lastSeen`] = Number(freshRoom.players[uid]?.lastSeen) || Date.now();
@@ -337,6 +364,7 @@ export async function handler(event) {
         }
 
         const roomUpdate = { updatedAt: FieldValue.serverTimestamp() };
+        let answerPerformanceSnapshot = null;
         const currentIdx = Math.max(0, Number(freshRoom.currentQuestionIdx) || 0);
 
         // Starting a match commits the room state and START_GAME event together.
@@ -387,6 +415,7 @@ export async function handler(event) {
             roomUpdate[`players.${uid}.score`] = 0;
             roomUpdate[`players.${uid}.streak`] = 0;
             roomUpdate[`players.${uid}.correct`] = 0;
+            roomUpdate[`players.${uid}.performance`] = { totalAnswered: 0, recentMistakes: [], lastEventMarker: '' };
             roomUpdate[`players.${uid}.answeredQIdx`] = -1;
             const assignedTeam = roomUpdate.teamsEnabled ? (safeTeamAssignments[String(member?.id || '')] || null) : null;
             roomUpdate[`players.${uid}.teamId`] = assignedTeam;
@@ -405,8 +434,8 @@ export async function handler(event) {
           const validAudioIds = new Set(['34', '32', '27', '22', '21', '17', '11', '2', '15', '13', '8', '35', '25', '5']);
           const totalMainQuestions = Array.isArray(freshRoom.questionIds) ? freshRoom.questionIds.length : 0;
           const resumeQuestionIdx = Number(payload.resumeQuestionIdx);
-          if (totalMainQuestions <= 15 || currentIdx !== 14 || !Number.isInteger(resumeQuestionIdx) || resumeQuestionIdx !== 15) {
-            const e = new Error('Ο ηχητικός γύρος ενεργοποιείται αυτόματα μετά την ολοκλήρωση της 15ης ερώτησης σε αγώνα με τουλάχιστον 16 ερωτήσεις.');
+          if (totalMainQuestions < 1 || !Number.isInteger(resumeQuestionIdx) || resumeQuestionIdx !== currentIdx || resumeQuestionIdx < 0 || resumeQuestionIdx >= totalMainQuestions) {
+            const e = new Error('Ο ηχητικός γύρος πρέπει να ξεκινήσει στην τρέχουσα ερώτηση του ενεργού αγώνα.');
             e.statusCode = 409;
             throw e;
           }
@@ -430,8 +459,8 @@ export async function handler(event) {
             e.statusCode = 409;
             throw e;
           }
-          if (activeEntries.some(([, member]) => Number(member?.answeredQIdx ?? -1) !== currentIdx)) {
-            const e = new Error('Ο ηχητικός γύρος ξεκινά μόνο αφού απαντήσουν όλοι οι ενεργοί παίκτες στην 15η ερώτηση.');
+          if (activeEntries.some(([, member]) => Number(member?.answeredQIdx ?? -1) >= currentIdx)) {
+            const e = new Error('Ο ηχητικός γύρος πρέπει να ξεκινήσει πριν απαντήσει οποιοσδήποτε στην τρέχουσα ερώτηση.');
             e.statusCode = 409;
             throw e;
           }
@@ -487,6 +516,9 @@ export async function handler(event) {
           const safeScore = Number(answerPlayer.score);
           const safeStreak = Number(answerPlayer.streak);
           const safeCorrect = Number(answerPlayer.correct);
+          const summary = cleanAnswerSummary(payload.answerSummary);
+          answerPerformanceSnapshot = nextPlayerPerformance(player, summary, `audio:${String(audioBreak.breakId)}:${currentAudioIdx}`);
+          if (answerPerformanceSnapshot) roomUpdate[`players.${user.uid}.performance`] = answerPerformanceSnapshot;
           roomUpdate[`players.${user.uid}.audioBreakAnsweredQIdx`] = currentAudioIdx;
           roomUpdate[`players.${user.uid}.lastSeen`] = Date.now();
           if (Number.isFinite(safeScore)) roomUpdate[`players.${user.uid}.score`] = Math.max(0, Math.min(1000000, Math.trunc(safeScore)));
@@ -529,7 +561,11 @@ export async function handler(event) {
             roomUpdate['audioBreak.currentQuestionIdx'] = requestedIdx;
             payload.qIdx = requestedIdx;
           } else {
-            roomUpdate.currentQuestionIdx = Math.max(15, Math.min((Array.isArray(freshRoom.questionIds) ? freshRoom.questionIds.length - 1 : 15), Number(audioBreak.resumeQuestionIdx) || 15));
+            const totalMainQuestions = Array.isArray(freshRoom.questionIds) ? freshRoom.questionIds.length : 0;
+            const requestedResume = Number(audioBreak.resumeQuestionIdx);
+            roomUpdate.currentQuestionIdx = totalMainQuestions > 0 && Number.isInteger(requestedResume)
+              ? Math.max(0, Math.min(totalMainQuestions - 1, requestedResume))
+              : Math.max(0, Math.min(totalMainQuestions - 1, currentIdx));
             roomUpdate.audioBreak = null;
             payload.resumeQuestionIdx = roomUpdate.currentQuestionIdx;
             for (const uid of Object.keys(freshRoom.players || {})) {
@@ -556,6 +592,9 @@ export async function handler(event) {
           const safeScore = Number(answerPlayer.score);
           const safeStreak = Number(answerPlayer.streak);
           const safeCorrect = Number(answerPlayer.correct);
+          const summary = cleanAnswerSummary(payload.answerSummary);
+          answerPerformanceSnapshot = nextPlayerPerformance(player, summary, `main:${Number(freshRoom.round) || 1}:${currentIdx}`);
+          if (answerPerformanceSnapshot) roomUpdate[`players.${user.uid}.performance`] = answerPerformanceSnapshot;
           roomUpdate[`players.${user.uid}.answeredQIdx`] = currentIdx;
           roomUpdate[`players.${user.uid}.lastSeen`] = Date.now();
           if (Number.isFinite(safeScore)) roomUpdate[`players.${user.uid}.score`] = Math.max(0, Math.min(1000000, Math.trunc(safeScore)));
@@ -624,6 +663,8 @@ export async function handler(event) {
             score: Math.max(0, Number(p.score) || 0),
             streak: Math.max(0, Number(p.streak) || 0),
             correct: Math.max(0, Number(p.correct) || 0),
+            totalAnswered: Math.max(0, Math.min(MAX_QUESTIONS + 5, Number(p.performance?.totalAnswered) || 0)),
+            recentMistakes: Array.isArray(p.performance?.recentMistakes) ? p.performance.recentMistakes.slice(-3).map(cleanAnswerSummary) : [],
             answeredQIdx: Number.isInteger(p.answeredQIdx) ? p.answeredQIdx : -1,
             isHost: !!p.isHost,
             teamId: p.teamId === 'A' || p.teamId === 'B' ? p.teamId : null,
@@ -641,14 +682,16 @@ export async function handler(event) {
             teamId: player.teamId === 'A' || player.teamId === 'B' ? player.teamId : null,
             audioBreakAnsweredQIdx: payload.type === 'AUDIO_BREAK_ANSWERED'
               ? Math.max(-1, Math.min(5, Number(payload.audioBreakQuestionIdx) || 0))
-              : Number.isInteger(player.audioBreakAnsweredQIdx) ? player.audioBreakAnsweredQIdx : -1
+              : Number.isInteger(player.audioBreakAnsweredQIdx) ? player.audioBreakAnsweredQIdx : -1,
+            totalAnswered: answerPerformanceSnapshot?.totalAnswered ?? Math.max(0, Number(player.performance?.totalAnswered) || 0),
+            recentMistakes: answerPerformanceSnapshot?.recentMistakes ?? (Array.isArray(player.performance?.recentMistakes) ? player.performance.recentMistakes.slice(-3) : [])
           };
         }
         if (payload.type === 'START_AUDIO_BREAK') {
           safePayload.breakId = String(payload.breakId || '');
           safePayload.questionIds = Array.isArray(payload.questionIds) ? payload.questionIds.slice(0, 5) : [];
           safePayload.currentQuestionIdx = 0;
-          safePayload.resumeQuestionIdx = Math.max(15, Number(payload.resumeQuestionIdx) || 15);
+          safePayload.resumeQuestionIdx = Number.isInteger(Number(payload.resumeQuestionIdx)) ? Math.max(0, Math.min(MAX_QUESTIONS - 1, Number(payload.resumeQuestionIdx))) : 0;
           safePayload.timeLimit = 25;
           safePayload.scoring = 'individual';
         }
@@ -662,7 +705,7 @@ export async function handler(event) {
         }
         if (payload.type === 'END_AUDIO_BREAK') {
           safePayload.breakId = String(payload.breakId || '');
-          safePayload.resumeQuestionIdx = Math.max(15, Number(payload.resumeQuestionIdx) || 15);
+          safePayload.resumeQuestionIdx = Number.isInteger(Number(payload.resumeQuestionIdx)) ? Math.max(0, Math.min(MAX_QUESTIONS - 1, Number(payload.resumeQuestionIdx))) : 0;
         }
 
         tx.update(ref, roomUpdate);

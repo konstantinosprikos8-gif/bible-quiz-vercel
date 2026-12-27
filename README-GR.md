@@ -1,3 +1,11 @@
+# Bible Quiz — έκδοση 1.8.0
+
+Η τελευταία έκδοση του project είναι η **1.8.0**. Περιλαμβάνει AI σχόλια ανά παίκτη, προτάσεις προσωπικής Γραφικής Μελέτης, έλεγχο ρυθμίσεων NVIDIA/Firebase, διορθώσεις 50:50 και ορατό κουμπί ηχητικού γύρου μέσα στο παιχνίδι.
+
+Για πλήρη βήματα εγκατάστασης και ρυθμίσεις Vercel, άνοιξε το `START-HERE-Bible-Quiz-1.8.0-GR.md`. Για τις τεχνικές αλλαγές, δες το `UPGRADE-NOTES-Bible-Quiz-1.8.0-GR.md`.
+
+---
+
 # Βιβλικό Κουίζ — οργανωμένο frontend, SEO και PWA
 
 **Έκδοση 1.7.1 — δίγλωσση εφαρμογή με AI μελέτη, ανθεκτικότερο online multiplayer, Μάχη Επιβίωσης και ενσωματωμένο ηχητικό διάλειμμα.** Το project παραμένει στατικό frontend με Vercel API routes και Firebase. Δεν απαιτείται μεταφορά σε framework ή νέο bundler.
@@ -112,7 +120,7 @@ npm run dev
 - Output Directory: `public`
 - Build Command: κενό
 - Install Command: `npm install`
-- Διατήρησε τα υπάρχοντα Environment Variables Firebase (`FIREBASE_SERVICE_ACCOUNT` και `QUIZ_ADMIN_UID`, εφόσον χρησιμοποιείται).
+- Διατήρησε τα υπάρχοντα Environment Variables Firebase (`FIREBASE_SERVICE_ACCOUNT` και `QUIZ_ADMIN_UID`, εφόσον χρησιμοποιείται). Για την AI λειτουργία στο Preview, το `FIREBASE_SERVICE_ACCOUNT` πρέπει να είναι διαθέσιμο και στο περιβάλλον Preview, μαζί με τα `NVIDIA_API_KEY` και `NVIDIA_MODEL`.
 
 Το `vercel.json` διατηρεί τα υπάρχοντα API routes και εφαρμόζει cache headers για στατικά assets, HTML και Service Worker.
 
