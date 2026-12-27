@@ -98,13 +98,19 @@ assert.ok(specialUi.includes('Δες αναλυτικές οδηγίες για 
 assert.ok(specialUi.includes('Μαθητές του Ιησού — βασικός ρόλος'), 'Disciples must be visible as the default citizen role.');
 assert.ok(!specialUi.includes('Παύλος — έρευνα'), 'Paul must not have a night investigation step.');
 assert.ok(server.includes('safeRoomView') && server.includes('privateRoles') && server.includes('mysteryAnswer'));
-assert.ok(server.includes("['cain', 'ahab', 'luke']"), 'Only killers and Luke perform a night ability; Paul already knows Cain.');
+assert.ok(server.includes("const NIGHT_ACTION_ROLES = new Set(['cain', 'ahab', 'luke', 'mordecai', 'gehazi', 'joseph'])"), 'All night abilities are resolved by the server; Paul knows Cain from the beginning.');
+assert.ok(server.includes("action === 'palermoAbigailMediate'") && server.includes("action === 'palermoBonusVote'"), 'New daytime abilities must be server-authoritative.');
+assert.ok(server.includes('activeVoters.every') && server.includes('requiredActors.every'), 'Online votes and night actions must resolve when all active players submit.');
 assert.ok(server.includes("targetUid === user.uid && type !== 'protect'"), 'Doctor must be allowed to protect himself.');
 assert.ok(server.includes("const jesterVotedOut = eliminated.some(item => privateRoles[item.id]?.roleId === 'jezebel')"), 'Jezebel must win immediately when voted out.');
 assert.ok(rules.includes('match /specialGameRooms/{roomId}') && rules.includes('allow read, write: if false'));
 for (const asset of ['disciples','luke','paul','cain','ahab','delilah','judas','david-jonathan','aquila-priscilla','jezebel']) {
   assert.ok(fs.existsSync(`public/images/roles/${asset}.webp`), `Missing role art: ${asset}`);
   assert.ok(sw.includes(`/images/roles/${asset}.webp`), `Role art ${asset} must be precached for offline use.`);
+}
+for (const asset of ['abigail','mordecai','gehazi','absalom','joseph-dream']) {
+  assert.ok(fs.existsSync(`public/images/roles/${asset}.jpg`), `Missing new role art: ${asset}`);
+  assert.ok(sw.includes(`/images/roles/${asset}.jpg`), `New role art ${asset} must be precached for offline use.`);
 }
 
 console.log('Special mode checks passed: requested biblical roles, Police knows Cain, Doctor self-protection, Delilah/Judas alignment, couples/friends, victory logic, mysteries, role guide and artwork.');
