@@ -4,6 +4,8 @@ const MAX_TITLE = 120;
 const MAX_DETAILS = 3000;
 const MAX_CONTACT = 120;
 const REPORT_TYPES = new Set(['bug', 'wrong_question', 'suggestion', 'other']);
+const AUTO_MAX_PER_HOUR = 12;
+const AUTO_WINDOW_MS = 60 * 60 * 1000;
 const REPORT_STATUSES = new Set(['open', 'reading', 'resolved']);
 
 function cleanText(value, maxLength) {
@@ -43,6 +45,65 @@ export async function handler(event) {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
     const body = readBody(event);
 
+    if (body.action === 'auto') {
+      const report = body.report && typeof body.report === 'object' ? body.report : {};
+      const title = cleanText(report.title || 'Αυτόματη αναφορά τεχνικού σφάλματος', MAX_TITLE);
+      const details = cleanText(report.details, 1400);
+      const fingerprint = cleanText(report.fingerprint, 100).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
+      if (!fingerprint || details.length < 8) return json(400, { error: 'Η αυτόματη αναφορά δεν περιέχει επαρκή στοιχεία.' });
+
+      const now = Date.now();
+      const rateRef = db().collection('autoBugRateLimits').doc(user.uid);
+      const allowed = await db().runTransaction(async transaction => {
+        const snapshot = await transaction.get(rateRef);
+        const saved = snapshot.exists ? snapshot.data() : {};
+        let windowStartedAt = Number(saved.windowStartedAt) || now;
+        let requests = Number(saved.requests) || 0;
+        if (now - windowStartedAt >= AUTO_WINDOW_MS || windowStartedAt > now) {
+          windowStartedAt = now;
+          requests = 0;
+        }
+        if (requests >= AUTO_MAX_PER_HOUR) return false;
+        transaction.set(rateRef, { windowStartedAt, requests: requests + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        return true;
+      });
+      if (!allowed) return json(429, { error: 'Έφτασες το προσωρινό όριο αυτόματων αναφορών.' });
+
+      const dedupeRef = db().collection('autoBugFingerprints').doc(`${user.uid}_${fingerprint}`);
+      const dedupe = await dedupeRef.get();
+      if (dedupe.exists && now - (Number(dedupe.data().lastSeen) || 0) < 10 * 60 * 1000) {
+        await dedupeRef.update({ lastSeen: now, occurrences: FieldValue.increment(1) });
+        const existingReportId = cleanText(dedupe.data().reportId, 120);
+        if (existingReportId) {
+          await reports.doc(existingReportId).update({ occurrences: FieldValue.increment(1), lastSeen: now }).catch(() => {});
+        }
+        return json(202, { ok: true, deduplicated: true });
+      }
+      const context = report.context && typeof report.context === 'object' ? report.context : {};
+      const reportRef = await reports.add({
+        type: 'auto_bug', title, details,
+        contact: '',
+        context: {
+          mode: cleanText(context.mode, 30),
+          view: cleanText(context.view, 40),
+          appVersion: cleanText(context.appVersion, 24),
+          errorType: cleanText(context.errorType, 40),
+          file: cleanText(context.file, 180),
+          line: Math.max(0, Math.min(1_000_000, Number(context.line) || 0)),
+          column: Math.max(0, Math.min(1_000_000, Number(context.column) || 0)),
+          fingerprint
+        },
+        userAgent: cleanText(report.userAgent, 220),
+        submittedBy: user.uid,
+        status: 'open',
+        occurrences: 1,
+        lastSeen: now,
+        createdAt: FieldValue.serverTimestamp()
+      });
+      await dedupeRef.set({ uid: user.uid, fingerprint, lastSeen: now, occurrences: 1, reportId: reportRef.id }, { merge: true });
+      return json(201, { ok: true });
+    }
+
     if (body.action === 'submit') {
       const report = body.report || {};
       const title = cleanText(report.title, MAX_TITLE);
@@ -71,6 +132,8 @@ export async function handler(event) {
         userAgent: cleanText(report.userAgent, 300),
         submittedBy: user.uid,
         status: 'open',
+        occurrences: 1,
+        lastSeen: now,
         createdAt: FieldValue.serverTimestamp()
       });
       return json(201, { ok: true, id: ref.id });

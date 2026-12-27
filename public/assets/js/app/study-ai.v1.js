@@ -151,6 +151,7 @@
                 output.textContent = result.reply;
                 this.aiStudyGuidanceLoaded = true;
             } catch (error) {
+                window.__BQ_TELEMETRY__?.capture('ai-guidance-api', error?.message || 'AI guidance request failed');
                 output.textContent = error?.message || 'Δεν ήταν δυνατή η δημιουργία προτάσεων μελέτης.';
             } finally {
                 this.aiStudyGuidanceBusy = false;
@@ -197,6 +198,7 @@
                 this.renderAiStudyMessages();
                 this.setAiStudyStatus('Μπορείς να συνεχίσεις με μία ακόμη ερώτηση ή να απαντήσεις στην ερώτηση του βοηθού.');
             } catch (error) {
+                window.__BQ_TELEMETRY__?.capture('ai-study-api', error?.message || 'AI study request failed');
                 console.error('AI study request failed:', error);
                 this.setAiStudyStatus(error?.message || 'Δεν ήταν δυνατή η επικοινωνία με τον AI βοηθό.', true);
             } finally {

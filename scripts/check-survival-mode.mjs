@@ -8,9 +8,9 @@ const home = fs.readFileSync('public/assets/js/app/home.v2.js', 'utf8');
 const leaderboard = fs.readFileSync('public/assets/js/app/leaderboard.v2.js', 'utf8');
 const leaderboardApi = fs.readFileSync('server/leaderboard.mjs', 'utf8');
 const i18n = fs.readFileSync('public/assets/js/app/i18n.v1.js', 'utf8');
-const css = fs.readFileSync('public/assets/css/app.v4.css', 'utf8');
+const css = fs.readFileSync('public/assets/css/app.v5.css', 'utf8');
 
-assert.ok(html.includes('onclick="app.startSurvivalMode()"') && html.includes('Μάχη Επιβίωσης'), 'The home screen must expose the Survival Battle mode.');
+assert.ok(html.includes('onclick="app.startSurvivalMode()"') && html.includes('Μάχη Επιβίωσης') && html.includes('ΞΕΚΙΝΑ ΤΗ ΜΑΧΗ!'), 'The home screen must expose a labelled Survival Battle start button.');
 assert.ok(html.includes('id="game-survival-hud"') && html.includes('id="game-survival-lives"'), 'The survival HUD and lives indicator must exist.');
 assert.ok(gameplay.includes('startSurvivalMode()') && gameplay.includes("this.gameMode = 'survival'"), 'Survival mode must initialize as a distinct game mode.');
 assert.ok(gameplay.includes('this.timeLimit = 12') && gameplay.includes('this.survivalLives = 3'), 'Survival must start with 3 lives and a 12-second timer.');

@@ -35,12 +35,12 @@ assert.ok(gameplay.includes('answerSummary: { question: answerLog.question') && 
 assert.ok(audio.includes('answerSummary: {') && audio.includes('isCorrect: state.lastAnswerCorrect === true'), 'Audio mini-round answers must contribute to per-player AI feedback.');
 assert.ok(server.includes('function cleanAnswerSummary(value)') && server.includes('function nextPlayerPerformance(player, summary, eventMarker)'), 'The room API must validate and retain a bounded per-player answer summary.');
 assert.ok(server.includes('roomUpdate[`players.${user.uid}.performance`] = answerPerformanceSnapshot'), 'Individual online answer outcomes must be stored with the room player.');
-assert.ok(server.includes('recentMistakes: Array.isArray(p.performance?.recentMistakes)') && server.includes('totalAnswered: Math.max(0, Math.min(MAX_QUESTIONS + 5'), 'The final room results must include per-player answer totals and up to three mistakes.');
+assert.ok(server.includes('recentMistakes: Array.isArray(p.performance?.recentMistakes)') && server.includes('totalAnswered: Math.max(0, Math.min(MAX_QUESTIONS + 1'), 'The final room results must include per-player answer totals and up to three mistakes.');
 assert.ok(server.includes("roomUpdate[`players.${uid}.performance`] = { totalAnswered: 0, recentMistakes: [], lastEventMarker: '' }"), 'A rematch must reset the previous match performance summary.');
 
 
 assert.ok(gameplay.includes("btn.hidden = true") && gameplay.includes("btn.style.setProperty('display', 'none', 'important')"), 'Classic 50:50 must actually remove two incorrect choices.');
 assert.ok(audio.includes('useAudioQuiz5050()') && audio.includes('button.hidden = true'), 'Audio 50:50 must actually remove two incorrect choices.');
-assert.ok(sw.includes('bible-quiz-shell-v28'), 'Service worker shell version must be bumped to refresh installed PWAs.');
+assert.ok(sw.includes('bible-quiz-shell-v30'), 'Service worker shell version must be bumped to refresh installed PWAs.');
 
 console.log('Online performance/UI checks passed: background auth, single-transaction start, individual in-game audio controls, and classic/audio 50:50 removal.');

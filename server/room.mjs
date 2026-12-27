@@ -27,7 +27,7 @@ function nextPlayerPerformance(player, summary, eventMarker) {
   const recentMistakes = Array.isArray(old.recentMistakes) ? old.recentMistakes.slice(-3) : [];
   if (!summary.isCorrect) recentMistakes.push(summary);
   return {
-    totalAnswered: Math.min(MAX_QUESTIONS + 5, Math.max(0, Number(old.totalAnswered) || 0) + 1),
+    totalAnswered: Math.min(MAX_QUESTIONS + 1, Math.max(0, Number(old.totalAnswered) || 0) + 1),
     recentMistakes: recentMistakes.slice(-3),
     lastEventMarker: eventMarker
   };
@@ -440,13 +440,13 @@ export async function handler(event) {
             throw e;
           }
           const questionIds = Array.isArray(payload.questionIds)
-            ? payload.questionIds.slice(0, 5).map(value => String(value).slice(0, 40))
+            ? payload.questionIds.slice(0, 1).map(value => String(value).slice(0, 40))
             : [];
-          if (questionIds.length !== 5 || new Set(questionIds).size !== 5 || questionIds.some(value => {
+          if (questionIds.length !== 1 || new Set(questionIds).size !== 1 || questionIds.some(value => {
             const match = value.match(/^audio:(\d+)$/);
             return !match || !validAudioIds.has(match[1]);
           })) {
-            const e = new Error('Ο ηχητικός γύρος πρέπει να περιλαμβάνει 5 διαφορετικά από τα 14 διαθέσιμα ηχητικά.');
+            const e = new Error('Ο ηχητικός γύρος πρέπει να περιλαμβάνει ακριβώς ένα από τα 14 διαθέσιμα ηχητικά.');
             e.statusCode = 400;
             throw e;
           }
@@ -663,7 +663,7 @@ export async function handler(event) {
             score: Math.max(0, Number(p.score) || 0),
             streak: Math.max(0, Number(p.streak) || 0),
             correct: Math.max(0, Number(p.correct) || 0),
-            totalAnswered: Math.max(0, Math.min(MAX_QUESTIONS + 5, Number(p.performance?.totalAnswered) || 0)),
+            totalAnswered: Math.max(0, Math.min(MAX_QUESTIONS + 1, Number(p.performance?.totalAnswered) || 0)),
             recentMistakes: Array.isArray(p.performance?.recentMistakes) ? p.performance.recentMistakes.slice(-3).map(cleanAnswerSummary) : [],
             answeredQIdx: Number.isInteger(p.answeredQIdx) ? p.answeredQIdx : -1,
             isHost: !!p.isHost,
@@ -681,7 +681,7 @@ export async function handler(event) {
             avatar: player.avatar,
             teamId: player.teamId === 'A' || player.teamId === 'B' ? player.teamId : null,
             audioBreakAnsweredQIdx: payload.type === 'AUDIO_BREAK_ANSWERED'
-              ? Math.max(-1, Math.min(5, Number(payload.audioBreakQuestionIdx) || 0))
+              ? Math.max(-1, Math.min(0, Number(payload.audioBreakQuestionIdx) || 0))
               : Number.isInteger(player.audioBreakAnsweredQIdx) ? player.audioBreakAnsweredQIdx : -1,
             totalAnswered: answerPerformanceSnapshot?.totalAnswered ?? Math.max(0, Number(player.performance?.totalAnswered) || 0),
             recentMistakes: answerPerformanceSnapshot?.recentMistakes ?? (Array.isArray(player.performance?.recentMistakes) ? player.performance.recentMistakes.slice(-3) : [])
@@ -689,7 +689,7 @@ export async function handler(event) {
         }
         if (payload.type === 'START_AUDIO_BREAK') {
           safePayload.breakId = String(payload.breakId || '');
-          safePayload.questionIds = Array.isArray(payload.questionIds) ? payload.questionIds.slice(0, 5) : [];
+          safePayload.questionIds = Array.isArray(payload.questionIds) ? payload.questionIds.slice(0, 1) : [];
           safePayload.currentQuestionIdx = 0;
           safePayload.resumeQuestionIdx = Number.isInteger(Number(payload.resumeQuestionIdx)) ? Math.max(0, Math.min(MAX_QUESTIONS - 1, Number(payload.resumeQuestionIdx))) : 0;
           safePayload.timeLimit = 25;
@@ -697,11 +697,11 @@ export async function handler(event) {
         }
         if (payload.type === 'AUDIO_BREAK_ANSWERED') {
           safePayload.breakId = String(payload.breakId || '');
-          safePayload.audioBreakQuestionIdx = Math.max(0, Math.min(4, Number(payload.audioBreakQuestionIdx) || 0));
+          safePayload.audioBreakQuestionIdx = Math.max(0, Math.min(0, Number(payload.audioBreakQuestionIdx) || 0));
         }
         if (payload.type === 'NEXT_AUDIO_BREAK_QUESTION') {
           safePayload.breakId = String(payload.breakId || '');
-          safePayload.qIdx = Math.max(0, Math.min(4, Number(payload.qIdx) || 0));
+          safePayload.qIdx = Math.max(0, Math.min(0, Number(payload.qIdx) || 0));
         }
         if (payload.type === 'END_AUDIO_BREAK') {
           safePayload.breakId = String(payload.breakId || '');

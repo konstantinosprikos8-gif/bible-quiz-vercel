@@ -103,6 +103,12 @@
   "functions": {
     "api/ai-study.mjs": {
       "maxDuration": 30
+    },
+    "api/special-games.mjs": {
+      "maxDuration": 30
+    },
+    "api/bug-reports.mjs": {
+      "maxDuration": 15
     }
   }
 }

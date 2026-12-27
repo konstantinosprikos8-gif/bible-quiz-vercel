@@ -4,7 +4,7 @@
     if (!window.BibleQuizApp) throw new Error('BibleQuizApp core must load before the audio-round module.');
 
     const QUESTION_TIME_SECONDS = 25;
-    const AUDIO_ASSET_VERSION = '1.8.2';
+    const AUDIO_ASSET_VERSION = '2.0.1';
     const AUDIO_BREAK_CORRECT_POINTS = 50;
     const STANDALONE_AUDIO_CORRECT_POINTS = 10;
 
@@ -98,8 +98,8 @@
             button.title = onlineVisible && !onlineCanStart
                 ? (english ? 'Only the room host can start the shared audio round.' : 'Μόνο ο host του δωματίου μπορεί να ξεκινήσει τον κοινό ηχητικό γύρο.')
                 : onlineVisible
-                    ? (english ? 'The host can start one five-question audio round before anyone answers the current question.' : 'Ο host ξεκινά μία φορά 5 ηχητικές ερωτήσεις πριν απαντήσει κάποιος στην τρέχουσα ερώτηση.')
-                    : (english ? 'Play five consecutive audio clues, then continue the same game.' : 'Παίξε 5 συνεχόμενα ηχητικά στοιχεία και μετά συνέχισε το ίδιο παιχνίδι.');
+                    ? (english ? 'The host can start one audio question before anyone answers the current question.' : 'Ο host ξεκινά μία ηχητική ερώτηση πριν απαντήσει κάποιος στην τρέχουσα ερώτηση.')
+                    : (english ? 'Play one audio clue, then continue the same game.' : 'Παίξε μία ηχητική ερώτηση και μετά συνέχισε το ίδιο παιχνίδι.');
             if (!ready) button.title = english ? 'Audio questions are missing. Refresh the updated app.' : 'Λείπουν τα ηχητικά. Κάνε ανανέωση της ενημερωμένης εφαρμογής.';
             if (onlineAnswered) button.title = english ? 'The audio round must start before any player answers this question.' : 'Ο ηχητικός γύρος πρέπει να ξεκινήσει πριν απαντήσει παίκτης στην τρέχουσα ερώτηση.';
         },
@@ -127,13 +127,13 @@
         },
 
         startSoloAudioBreak() {
-            if (this.mode !== 'solo' || this.currentView !== 'game' || this.soloAudioBreakRestoreState || this.soloAudioBreakStarting) return;
+            if (this.mode !== 'solo' || this.currentView !== 'game' || this.soloAudioBreakRestoreState || this.soloAudioBreakStarting || this.soloAudioBreakUsed) return;
             const source = window.BIBLE_QUIZ_AUDIO_QUESTIONS;
-            if (!Array.isArray(source) || source.length < 5) {
-                this.showToast?.(this.language === 'en' ? 'At least five audio recordings are required. Refresh the updated app.' : 'Χρειάζονται τουλάχιστον πέντε ηχητικά αρχεία. Κάνε ανανέωση της εφαρμογής.', 'error');
+            if (!Array.isArray(source) || source.length < 1) {
+                this.showToast?.(this.language === 'en' ? 'An audio recording is required. Refresh the updated app.' : 'Δεν βρέθηκε διαθέσιμο ηχητικό αρχείο. Κάνε ανανέωση της εφαρμογής.', 'error');
                 return false;
             }
-            const selected = shuffled(source).slice(0, 5);
+            const selected = shuffled(source).slice(0, 1);
             this.soloAudioBreakUsed = true;
             this.soloAudioBreakRestoreState = this.captureSoloAudioBreakState();
             this.stopTimer();
@@ -145,11 +145,11 @@
         startLocalAudioBreak() {
             if (this.mode !== 'local' || this.currentView !== 'game' || this.soloAudioBreakRestoreState || this.localAudioBreakUsed) return false;
             const source = window.BIBLE_QUIZ_AUDIO_QUESTIONS;
-            if (!Array.isArray(source) || source.length < 5) {
-                this.showToast?.(this.language === 'en' ? 'At least five audio recordings are required.' : 'Χρειάζονται τουλάχιστον πέντε ηχητικά αρχεία.', 'error');
+            if (!Array.isArray(source) || source.length < 1) {
+                this.showToast?.(this.language === 'en' ? 'An audio recording is required.' : 'Δεν βρέθηκε διαθέσιμο ηχητικό αρχείο.', 'error');
                 return false;
             }
-            const selected = shuffled(source).slice(0, 5);
+            const selected = shuffled(source).slice(0, 1);
             this.localAudioBreakUsed = true;
             this.soloAudioBreakRestoreState = this.captureSoloAudioBreakState();
             this.stopTimer();
@@ -187,8 +187,8 @@
             this.refreshInGameAudioBreakControl();
             if (!cancelled) {
                 const message = this.language === 'en'
-                    ? `Audio round complete: ${correct}/5 correct, +${points} points. Your quiz continues.`
-                    : `Ο ηχητικός γύρος ολοκληρώθηκε: ${correct}/5 σωστές, +${points} πόντοι. Το κουίζ συνεχίζεται.`;
+                    ? `Audio round complete: ${correct}/1 correct, +${points} points. Your quiz continues.`
+                    : `Ο ηχητικός γύρος ολοκληρώθηκε: ${correct}/1 σωστή, +${points} πόντοι. Το κουίζ συνεχίζεται.`;
                 this.showToast?.(message, 'success');
             }
             return true;
@@ -216,8 +216,8 @@
             const resumeIdx = Number.isInteger(resumeQuestionIdx) ? resumeQuestionIdx : this.currentQuestionIdx;
             if (!this.activeQuestions.length || resumeIdx !== this.currentQuestionIdx) return false;
             const source = window.BIBLE_QUIZ_AUDIO_QUESTIONS;
-            if (!Array.isArray(source) || source.length < 5) {
-                this.showToast?.(this.language === 'en' ? 'The 14 audio recordings are not available. Refresh the updated app.' : 'Δεν βρέθηκαν τα 14 ηχητικά αρχεία. Κάνε ανανέωση της ενημερωμένης εφαρμογής.', 'error');
+            if (!Array.isArray(source) || source.length < 1) {
+                this.showToast?.(this.language === 'en' ? 'The audio recording is not available. Refresh the updated app.' : 'Δεν βρέθηκε το ηχητικό αρχείο. Κάνε ανανέωση της ενημερωμένης εφαρμογής.', 'error');
                 return false;
             }
             const activePlayers = this.getOnlineActivePlayersArray();
@@ -232,7 +232,7 @@
                 this.showToast?.(this.language === 'en' ? 'No active players are connected to this room.' : 'Δεν υπάρχουν ενεργοί παίκτες συνδεδεμένοι στο δωμάτιο.', 'warning');
                 return false;
             }
-            const selected = shuffled(source).slice(0, 5);
+            const selected = shuffled(source).slice(0, 1);
             const breakId = `audio_break_${this.online.round || 1}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             const questionIds = selected.map(question => `audio:${question.id}`);
 
@@ -377,7 +377,7 @@
 
         startAudioQuiz(options = {}) {
             const source = window.BIBLE_QUIZ_AUDIO_QUESTIONS;
-            if (!Array.isArray(source) || source.length < 5) {
+            if (!Array.isArray(source) || source.length < 1) {
                 this.showToast?.(
                     this.language === 'en' ? 'The audio questions could not be loaded.' : 'Δεν φορτώθηκαν οι ηχητικές ερωτήσεις.',
                     'error'

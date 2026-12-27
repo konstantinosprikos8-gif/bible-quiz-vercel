@@ -525,3 +525,63 @@
     .survival-mode-card::before, #game-survival-lives { animation: none !important; }
     .survival-mode-card, .survival-mode-card * { transition-duration: .01ms !important; }
 }
+
+
+/* 2.0.0 — premium special game modes, role portraits and accessible controls */
+.mystery-mode-card, .palermo-mode-card { isolation: isolate; color: #fff; min-height: 18rem; border-color: rgba(251,191,36,.55); background: linear-gradient(135deg,#101d3c,#293c66); }
+.mystery-mode-art, .palermo-mode-art { z-index: -1; opacity: .44; background-size: cover; background-position: center; transform: scale(1.02); transition: transform .35s ease, opacity .35s ease; }
+.mystery-mode-art { background-image: linear-gradient(90deg,rgba(8,18,42,.92),rgba(8,18,42,.28)),url('/images/roles/disciples.webp'); }
+.palermo-mode-art { background-image: linear-gradient(90deg,rgba(20,12,42,.94),rgba(20,12,42,.28)),url('/images/roles/paul.webp'); }
+.mystery-mode-card:hover .mystery-mode-art, .palermo-mode-card:hover .palermo-mode-art { transform: scale(1.07); opacity: .58; }
+.survival-start-cta { min-height: 3rem; display:flex; align-items:center; justify-content:center; letter-spacing:.025em; box-shadow:0 5px 16px rgba(251,191,36,.18); }
+.special-view-header { box-shadow: 0 16px 35px rgba(15,23,42,.14); background-size: cover; background-position: center; }
+.mystery-header { background: linear-gradient(110deg,rgba(13,28,57,.95),rgba(67,48,105,.78)),url('/images/roles/disciples.webp') center 38%/cover; }
+.palermo-header { background: linear-gradient(110deg,rgba(18,18,47,.96),rgba(58,27,73,.78)),url('/images/roles/delilah.webp') center 38%/cover; }
+.special-mode-root { min-width:0; }
+.special-mode-tabs { display:flex; flex-wrap:wrap; gap:.55rem; padding:.35rem; background:#e9eef7; border-radius:1rem; width:fit-content; max-width:100%; }
+.special-mode-tabs button { border:1px solid transparent; border-radius:.8rem; padding:.7rem 1rem; font-size:.84rem; font-weight:850; color:#42536d; transition:background .15s ease,color .15s ease; }
+.special-mode-tabs button.active { background:#fff; border-color:#cdd8e8; color:#172f54; box-shadow:0 2px 8px rgba(15,23,42,.07); }
+.special-panel { min-width:0; padding:1.15rem; border:1px solid #dfe6f0; border-radius:1.35rem; background:#fff; box-shadow:0 8px 26px rgba(15,23,42,.055); }
+.special-input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:.9rem; padding:.75rem .9rem; background:#fff; color:#172b4d; font-size:.9rem; font-weight:600; outline:none; }
+.special-input:focus { border-color:#667eea; box-shadow:0 0 0 3px rgba(99,102,241,.13); }
+.special-primary-button,.special-secondary-button,.special-danger-button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.9rem; padding:.75rem 1rem; border-radius:.9rem; font-size:.84rem; font-weight:900; transition:transform .12s ease,filter .12s ease,background .12s ease; }
+.special-primary-button { color:#fff; background:linear-gradient(135deg,#233d70,#405bb0); box-shadow:0 7px 18px rgba(43,70,133,.18); }
+.special-secondary-button { color:#263c66; background:#eef3fb; border:1px solid #d8e2f0; }
+.special-danger-button { color:#fff; background:linear-gradient(135deg,#9f1239,#be123c); }
+.special-primary-button:hover,.special-secondary-button:hover,.special-danger-button:hover { filter:brightness(1.04); }
+.special-primary-button:active,.special-secondary-button:active,.special-danger-button:active { transform:scale(.985); }
+.special-primary-button:disabled,.special-secondary-button:disabled,.special-danger-button:disabled { opacity:.45; cursor:not-allowed; filter:grayscale(.4); }
+.special-text-button { display:block; margin-inline:auto; color:#64748b; font-size:.78rem; font-weight:800; text-decoration:underline; text-underline-offset:3px; }
+.special-role-config { padding:1rem; border:1px solid #dce5f2; border-radius:1rem; background:#f8faff; }
+.special-role-toggle { display:flex; align-items:center; gap:.65rem; padding:.65rem .75rem; border:1px solid #dbe3ef; background:#fff; border-radius:.75rem; font-size:.82rem; font-weight:750; color:#263b5d; cursor:pointer; }
+.special-role-toggle input { width:1.1rem; height:1.1rem; accent-color:#4f46e5; flex:0 0 auto; }
+.special-game-shell { max-width:64rem; margin-inline:auto; }
+.special-game-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; padding:1.1rem 1.25rem; border-radius:1.2rem; color:#fff; background:linear-gradient(110deg,#172e56,#3c397c 65%,#62417d); box-shadow:0 12px 28px rgba(31,41,90,.16); }
+.special-round-badge { border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.13); color:#fff; border-radius:999px; padding:.55rem .85rem; font-size:.75rem; font-weight:900; white-space:nowrap; }
+.special-clue { display:flex; align-items:flex-start; gap:.75rem; padding:.8rem; margin-top:.6rem; border:1px solid #dbe4f3; background:linear-gradient(110deg,#f8faff,#fff); border-radius:.9rem; font-size:.9rem; line-height:1.55; color:#263853; }
+.special-clue span { display:grid; place-items:center; flex:0 0 1.8rem; height:1.8rem; border-radius:.65rem; color:#fff; background:#465da8; font-weight:950; }
+.special-option-button { display:flex; align-items:center; gap:.65rem; width:100%; min-height:3.1rem; padding:.8rem; border:1.5px solid #d9e2ef; border-radius:.9rem; text-align:left; color:#233858; background:#fff; font-weight:800; font-size:.86rem; transition:border .12s ease,background .12s ease,transform .12s ease; touch-action:manipulation; }
+.special-option-button:hover { border-color:#7188d3; background:#f3f6ff; }
+.special-option-button:active { transform:scale(.985); }
+.special-option-button span { display:grid; place-items:center; flex:0 0 1.8rem; height:1.8rem; border-radius:.6rem; background:#edf2fc; color:#293f78; font-weight:950; }
+.special-score-row { display:flex; align-items:center; justify-content:space-between; gap:.7rem; padding:.65rem .75rem; border-bottom:1px solid #edf1f6; font-size:.84rem; color:#34445f; }
+.special-score-row:last-child { border-bottom:0; }
+.special-score-row strong { color:#223a68; font-weight:950; text-align:right; }
+.special-reveal-answer { padding:1rem; border:1px solid #a7f3d0; border-radius:1rem; background:linear-gradient(130deg,#ecfdf5,#f8fffb); }
+.special-role-card { display:flex; align-items:flex-start; gap:1rem; padding:1rem; border:1px solid #dce5f2; border-radius:1.1rem; background:#f8faff; text-align:left; }
+.special-role-image { flex:0 0 6rem; width:6rem; height:7.25rem; object-fit:cover; border-radius:.9rem; border:2px solid #fff; box-shadow:0 5px 18px rgba(15,23,42,.16); background:#e2e8f0; }
+.special-role-title { font-weight:950; color:#172f54; font-size:1rem; }
+.special-private-message { padding:.85rem 1rem; border:1px solid #c4b5fd; background:#f5f3ff; border-radius:1rem; color:#4c1d95; font-size:.85rem; line-height:1.55; }
+.special-chat-log { display:flex; flex-direction:column; gap:.45rem; max-height:15rem; overflow-y:auto; padding:.8rem; border:1px solid #dbe3ef; border-radius:.9rem; background:#f8fafc; font-size:.8rem; color:#334155; }
+.special-chat-log div { overflow-wrap:anywhere; }
+.special-chat-log strong { color:#223a68; }
+@media (max-width:640px) {
+  .special-mode-tabs { width:100%; }
+  .special-mode-tabs button { flex:1 1 auto; padding:.65rem .7rem; }
+  .special-role-image { flex-basis:4.75rem; width:4.75rem; height:6rem; }
+  .special-panel { padding:.9rem; border-radius:1rem; }
+  .special-game-top { padding:1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mystery-mode-art,.palermo-mode-art,.special-primary-button,.special-secondary-button,.special-danger-button { transition:none !important; }
+}

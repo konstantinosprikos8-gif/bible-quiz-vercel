@@ -673,7 +673,7 @@
             const audioUsed = this.mode === 'online'
                 ? !!this.online?.audioBreakUsed
                 : this.mode === 'local' ? !!this.localAudioBreakUsed : !!this.soloAudioBreakUsed;
-            return Math.max(1, (this.activeQuestions?.length || 0) + (audioUsed ? 5 : 0));
+            return Math.max(1, (this.activeQuestions?.length || 0) + (audioUsed ? 1 : 0));
         },
 
         showOnlineFinishRecovery() {
@@ -852,7 +852,7 @@
                 const players = (Array.isArray(ranking) ? ranking : []).slice(0, 8).map((player, index) => {
                     const playerId = String(player?.id || (this.mode === 'solo' ? 'solo' : `player-${index + 1}`));
                     const logs = Array.isArray(this.resultAnswerLogs?.[playerId]) ? this.resultAnswerLogs[playerId] : [];
-                    const total = logs.length || Number(player?.totalAnswered) || (this.activeQuestions?.length || 0) + ((this.mode === 'online' ? this.online?.audioBreakUsed : (this.soloAudioBreakUsed || this.localAudioBreakUsed)) ? 5 : 0);
+                    const total = logs.length || Number(player?.totalAnswered) || (this.activeQuestions?.length || 0) + ((this.mode === 'online' ? this.online?.audioBreakUsed : (this.soloAudioBreakUsed || this.localAudioBreakUsed)) ? 1 : 0);
                     const correct = logs.length ? logs.filter(item => item.isCorrect).length : Math.max(0, Number(player?.correct) || 0);
                     const localMistakes = logs.filter(item => !item.isCorrect).slice(-3).map(item => ({
                         reference: item.reference,

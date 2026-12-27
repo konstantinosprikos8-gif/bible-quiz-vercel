@@ -163,6 +163,8 @@
             },
             async listQuestionSuggestions() { const token = await this.user.getIdToken(); const r = await fetch('/api/suggestions?action=list', { headers: { Authorization: `Bearer ${token}` } }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Δεν ήταν δυνατή η φόρτωση προτάσεων'); return d.items || []; },
             async submitBugReport(report) { return this.api('/api/bug-reports', { action: 'submit', report }); },
+            async submitAutoBugReport(report) { return this.api('/api/bug-reports', { action: 'auto', report }, 8000); },
+            async specialGameAction(payload) { return this.api('/api/special-games', payload, 15000); },
             async listBugReports() {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
                 const token = await this.user.getIdToken();

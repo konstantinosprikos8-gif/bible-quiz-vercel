@@ -1,14 +1,20 @@
 {
   "name": "bible-quiz-platform",
-  "version": "1.8.2",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
+  },
+  "allowScripts": {
+    "@firebase/util@1.15.4": true,
+    "esbuild@0.14.47": true,
+    "protobufjs@7.6.6": true
   },
   "scripts": {
     "dev": "vercel dev",
-    "check": "node --check public/assets/js/question-bank.v2.js && node --check public/assets/js/app-helpers.v1.js && node --check public/assets/js/firebase-bridge.v1.js && node --check public/assets/js/firebase-bridge-ready.v1.js && node --check public/assets/js/app/core.v2.js && node --check public/assets/js/app/home.v2.js && node --check public/assets/js/app/setup.v2.js && node --check public/assets/js/app/study.v2.js && node --check public/assets/js/app/study-ai.v1.js && node --check public/assets/js/app/gameplay.v2.js && node --check public/assets/js/app/multiplayer.v2.js && node --check public/assets/js/app/leaderboard.v2.js && node --check public/assets/js/app/community.v2.js && node --check public/assets/js/app/questions.en.v1.js && node --check public/assets/js/app/i18n.v1.js && node --check public/assets/js/app/audio-quiz-data.v1.js && node --check public/assets/js/app/audio-quiz.v1.js && node --check public/assets/js/app/bootstrap.v2.js && node --check public/assets/js/pwa.v1.js && node --check public/sw.js && node --check server/room.mjs && node --check server/ai-study.mjs && node --check server/leaderboard.mjs && node --check api/ai-study.mjs && node scripts/check-i18n.mjs && node scripts/check-audio-quiz.mjs && node scripts/check-online-audio.mjs && node scripts/check-online-performance.mjs && node scripts/check-audio-break.mjs && node scripts/check-solo-audio.mjs && node scripts/check-ai-study.mjs && node scripts/check-online-resilience.mjs && node scripts/check-survival-mode.mjs && node scripts/check-lifeline-5050.mjs && node scripts/check-ai-nemotron-output.mjs && node scripts/check-nvidia-202-polling.mjs && node scripts/check-audio-break-scoring.mjs && node scripts/check-online-finish-recovery.mjs"
+    "check": "node scripts/check-release.mjs",
+    "test": "npm run check"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2"
@@ -16,5 +22,5 @@
   "devDependencies": {
     "vercel": "^41.0.0"
   },
-  "description": "Greek Bible knowledge quiz with daily challenges, multiplayer and personal study."
+  "description": "Greek Bible quiz with adaptive study, special modes, multiplayer and private-role social deduction."
 }

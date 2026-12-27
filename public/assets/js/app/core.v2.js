@@ -439,7 +439,7 @@ window.BibleQuizApp = class BibleQuizApp {
         },
         showView(viewName, options = {}) {
             this.currentView = viewName;
-            const views = ['home', 'setup', 'online-lobby', 'game', 'results', 'audio-quiz'];
+            const views = ['home', 'setup', 'online-lobby', 'game', 'results', 'audio-quiz', 'mystery', 'palermo'];
             views.forEach(v => {
                 const el = document.getElementById('view-' + v);
                 if (el) el.classList.toggle('hidden', v !== viewName);

@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import content from '../shared/special-game-content.json' with { type: 'json' };
+import { PALERMO_ROLES } from '../server/special-game-data.mjs';
+import { buildPalermoRoleAssignments, chooseMajorityTarget, convertJudasToEvil, eliminatePalermoPlayer, mysteryPoints, resolvePalermoVictory } from '../server/special-game-logic.mjs';
+
+const names = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`u${i + 1}`, { name: `Παίκτης ${i + 1}`, alive: true }]));
+const roles = buildPalermoRoleAssignments(names, ['luke', 'paul', 'delilah', 'judas', 'aquila', 'priscilla', 'david', 'jonathan', 'jezebel'], PALERMO_ROLES);
+const byRole = Object.fromEntries(Object.entries(roles).map(([uid, role]) => [role.roleId, uid]));
+
+assert.equal(Object.keys(roles).length, 12, 'Every participant must receive exactly one role.');
+assert.equal(roles[byRole.cain].team, 'evil');
+assert.equal(roles[byRole.ahab].team, 'evil');
+assert.equal(roles[byRole.delilah].team, 'evil');
+assert.equal(roles[byRole.judas].team, 'good', 'Judas must start with the good team.');
+assert.deepEqual(roles[byRole.cain].knowsKillers, [byRole.ahab]);
+assert.deepEqual(roles[byRole.ahab].knowsKillers, [byRole.cain]);
+assert.deepEqual(new Set(roles[byRole.delilah].knowsKillers), new Set([byRole.cain, byRole.ahab]));
+assert.ok(!roles[byRole.cain].knowsKillers.includes(byRole.delilah), 'The killers must not know Delilah.');
+assert.equal(roles[byRole.aquila].partnerUid, byRole.priscilla, 'Aquila and Priscilla are linked partners.');
+assert.equal(roles[byRole.priscilla].partnerUid, byRole.aquila);
+assert.equal(roles[byRole.david].friendUid, byRole.jonathan, 'David and Jonathan know each other as friends.');
+assert.equal(roles[byRole.jonathan].friendUid, byRole.david);
+assert.equal(roles[byRole.david].partnerUid, null, 'David and Jonathan do not share the lovers death-link.');
+assert.equal(roles[byRole.judas].hasDefected, false);
+assert.equal(roles[byRole.jezebel].team, 'independent');
+
+const defectedRoles = structuredClone(roles);
+const converted = convertJudasToEvil(defectedRoles, byRole.judas);
+assert.equal(converted.team, 'evil');
+assert.equal(converted.hasDefected, true);
+assert.deepEqual(new Set(converted.knowsKillers), new Set([byRole.cain, byRole.ahab]));
+assert.throws(() => convertJudasToEvil(defectedRoles, byRole.judas), /δεν είναι διαθέσιμη/);
+
+assert.throws(() => buildPalermoRoleAssignments(Object.fromEntries(Array.from({length:5},(_,i)=>[`p${i}`,{}])), [], PALERMO_ROLES), /6–16/);
+assert.throws(() => buildPalermoRoleAssignments(Object.fromEntries(Array.from({length:7},(_,i)=>[`p${i}`,{}])), ['aquila'], PALERMO_ROLES), /ζευγαριών/);
+assert.throws(() => buildPalermoRoleAssignments(Object.fromEntries(Array.from({length:6},(_,i)=>[`p${i}`,{}])), ['luke','paul','delilah','judas','jezebel'], PALERMO_ROLES), /ειδικούς ρόλους/);
+
+assert.equal(chooseMajorityTarget(['a', 'a', 'b']), 'a');
+assert.equal(chooseMajorityTarget(['a', 'b']), null, 'A tie must not choose a player.');
+assert.equal(chooseMajorityTarget(['a']), 'a');
+
+const points = [100, 70, 40];
+assert.deepEqual(points.map((_, i) => mysteryPoints(true, i)), points);
+assert.equal(mysteryPoints(false, 0), 0);
+assert.equal(mysteryPoints(true, 99), 40);
+
+const alive = { cain: { name: 'Κάιν', alive: true }, ahab: { name: 'Αχαάβ', alive: true }, luke: { name: 'Λουκάς', alive: true }, paul: { name: 'Παύλος', alive: true }, disciple: { name: 'Μαθητής', alive: true }, jezebel: { name: 'Ιεζάβελ', alive: true } };
+const aligned = { cain: { roleId: 'cain', team: 'evil' }, ahab: { roleId: 'ahab', team: 'evil' }, luke: { roleId: 'luke', team: 'good' }, paul: { roleId: 'paul', team: 'good' }, disciple: { roleId: 'disciple', team: 'good' }, jezebel: { roleId: 'jezebel', team: 'independent' } };
+assert.equal(resolvePalermoVictory(alive, aligned), null, 'Two evil and three good active players must continue, while independent roles are not counted.');
+const parity = { ...alive, luke: { name: 'Λουκάς', alive: false }, paul: { name: 'Παύλος', alive: false }, disciple: { name: 'Μαθητής', alive: false } };
+assert.equal(resolvePalermoVictory(parity, aligned), 'evil');
+const onlyGood = { luke: { name: 'Λουκάς', alive: true }, jezebel: { name: 'Ιεζάβελ', alive: true } };
+assert.equal(resolvePalermoVictory(onlyGood, { luke: { team: 'good' }, jezebel: { team: 'independent' } }), 'good');
+
+const couplePlayers = { a: { name: 'Ακύλας', alive: true }, p: { name: 'Πρίσκιλλα', alive: true }, d: { name: 'Δαβίδ', alive: true }, j: { name: 'Ιωνάθαν', alive: true } };
+const coupleRoles = { a: { partnerUid: 'p' }, p: { partnerUid: 'a' }, d: { friendUid: 'j' }, j: { friendUid: 'd' } };
+const removed = eliminatePalermoPlayer(couplePlayers, coupleRoles, 'a', 'ψηφοφορία');
+assert.deepEqual(removed.map(item => item.id).sort(), ['a', 'p']);
+assert.equal(couplePlayers.d.alive, true, 'David and Jonathan remain separately alive if one is removed.');
+
+const cases = content.mysteryCases;
+assert.ok(cases.length >= 10, 'Mystery Identity needs a meaningful question bank.');
+assert.equal(new Set(cases.map(item => item.id)).size, cases.length, 'Mystery case IDs must be unique.');
+for (const item of cases) {
+  assert.ok(item.answer && item.reference, `Mystery case ${item.id} needs an answer and Bible reference.`);
+  assert.equal(item.clues.length, 3, `Mystery case ${item.id} must have three staged clues.`);
+  assert.equal(item.options.length, 4, `Mystery case ${item.id} must have four options.`);
+  assert.equal(new Set(item.options).size, 4, `Mystery case ${item.id} options must be distinct.`);
+  assert.ok(item.options.includes(item.answer), `Mystery case ${item.id} must include the correct answer among the options.`);
+}
+
+const html = fs.readFileSync('public/index.html', 'utf8');
+const specialUi = fs.readFileSync('public/assets/js/app/special-modes.v1.js', 'utf8');
+const server = fs.readFileSync('server/special-games.mjs', 'utf8');
+const rules = fs.readFileSync('firestore.rules', 'utf8');
+const sw = fs.readFileSync('public/sw.js', 'utf8');
+assert.ok(html.includes('Μυστική Ταυτότητα') && html.includes('Βιβλικό Παλέρμο'));
+assert.ok(specialUi.includes('startMysteryLocal') && specialUi.includes('startMysteryOnline'));
+assert.ok(specialUi.includes('startPalermoLocal') && specialUi.includes('startPalermoOnline'));
+assert.ok(specialUi.includes('Δαλιδά — Ρουφιάνα') || specialUi.includes('delilah'));
+assert.ok(server.includes('safeRoomView') && server.includes('privateRoles') && server.includes('mysteryAnswer'));
+assert.ok(rules.includes('match /specialGameRooms/{roomId}') && rules.includes('allow read, write: if false'));
+for (const asset of ['disciples','luke','paul','cain','ahab','delilah','judas','david-jonathan','aquila-priscilla','jezebel']) {
+  assert.ok(fs.existsSync(`public/images/roles/${asset}.webp`), `Missing role art: ${asset}`);
+  assert.ok(sw.includes(`/images/roles/${asset}.webp`), `Role art ${asset} must be precached for offline use.`);
+}
+
+console.log('Special mode checks passed: role secrecy, Delilah/Judas alignment, pair/friend rules, victory logic, mystery clues, references, online API and artwork.');

@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const client = fs.readFileSync('public/assets/js/app/telemetry.v1.js', 'utf8');
+const api = fs.readFileSync('server/bug-reports.mjs', 'utf8');
+const bridge = fs.readFileSync('public/assets/js/firebase-bridge.v1.js', 'utf8');
+const html = fs.readFileSync('public/index.html', 'utf8');
+assert.ok(client.includes("addEventListener('error'") && client.includes("addEventListener('unhandledrejection'"));
+assert.ok(client.includes('bqAutoTelemetryEnabled') && client.includes('setEnabled'));
+assert.ok(client.includes('[απόκρυψη-email]') && client.includes('[απόκρυψη]'));
+assert.ok(client.includes('submitAutoBugReport') && bridge.includes("this.api('/api/bug-reports', { action: 'auto'"));
+assert.ok(api.includes("body.action === 'auto'") && api.includes('AUTO_MAX_PER_HOUR') && api.includes('autoBugFingerprints'));
+assert.ok(!client.includes('questionText') && !client.includes('roomCode') && !client.includes('form.value'));
+assert.ok(html.includes('id="auto-bug-telemetry"') && html.includes('Δεν αποστέλλονται ερωτήσεις, απαντήσεις, ονόματα'));
+console.log('Automatic bug telemetry checks passed: runtime errors, rejection capture, privacy redaction, opt-out and server rate limits.');

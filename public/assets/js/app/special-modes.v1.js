@@ -1,0 +1,769 @@
+// Bible Quiz 2.0 — Μυστική Ταυτότητα & Βιβλικό Παλέρμο.
+// Local pass-and-play engines and authenticated online rooms (server-authoritative).
+(function registerSpecialModes() {
+  if (!window.BibleQuizApp) throw new Error('BibleQuizApp core must load before special modes.');
+  const proto = window.BibleQuizApp.prototype;
+  const DATA = window.BQ_SPECIAL_DATA || { mysteryCases: [], roles: {} };
+  const ROLE_INFO = DATA.roles || {};
+  const ROLE_IMAGES = Object.fromEntries(Object.entries(ROLE_INFO).map(([id, role]) => [id, role.image]));
+  const SPECIAL_ROLE_OPTIONS = [
+    ['luke', 'Λουκάς — Γιατρός'],
+    ['paul', 'Παύλος — Ερευνητής'],
+    ['delilah', 'Δαλιδά — Ρουφιάνα'],
+    ['judas', 'Ιούδας — Προδότης'],
+    ['aquila', 'Ακύλας & Πρίσκιλλα'],
+    ['david', 'Δαβίδ & Ιωνάθαν'],
+    ['jezebel', 'Ιεζάβελ — Παραπλανήτρια']
+  ];
+  const html = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const attr = value => html(value).replace(/`/g, '&#96;');
+  const shuffled = source => {
+    const out = [...source];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+  const makeNames = value => {
+    const names = String(value || '').split(/[\n,;]+/).map(x => x.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 24)).filter(Boolean);
+    return [...new Set(names)].slice(0, 16);
+  };
+  const roleImage = roleId => ROLE_IMAGES[roleId] || '/images/roles/disciples.webp';
+  const roleCard = (role, extra = '') => `
+    <article class="special-role-card">
+      <img class="special-role-image" src="${attr(role.image || roleImage(role.roleId))}" alt="${attr(role.title || 'Κάρτα ρόλου')}" loading="lazy" onerror="this.src='/images/roles/disciples.webp'">
+      <div class="min-w-0 flex-1"><div class="special-role-title">${html(role.title || 'Μαθητής του Ιησού')}</div><p class="text-sm text-slate-600 mt-1">${html(role.description || '')}</p>${role.reference ? `<div class="text-xs font-bold text-indigo-700 mt-2">📖 ${html(role.reference)}</div>` : ''}${extra}</div>
+    </article>`;
+
+  proto.openMysteryMode = function () {
+    this.stopSpecialPolling?.();
+    this.specialGame = { gameType: 'mystery', tab: 'local', mode: 'local', room: null, isHost: false, pollTimer: null, pollingBusy: false };
+    this.showView('mystery');
+    this.renderMysterySetup();
+  };
+
+  proto.openPalermoMode = function () {
+    this.stopSpecialPolling?.();
+    this.specialGame = { gameType: 'palermo', tab: 'local', mode: 'local', room: null, isHost: false, pollTimer: null, pollingBusy: false, selectedRoles: ['luke', 'paul', 'delilah', 'judas'] };
+    this.showView('palermo');
+    this.renderPalermoSetup();
+  };
+
+  proto.exitSpecialMode = async function () {
+    const state = this.specialGame;
+    this.stopSpecialPolling?.();
+    if (state?.room?.code) {
+      try { await this.specialGameAction({ action: 'leave', roomCode: state.room.code }); }
+      catch (_) { /* Presence expiry is the fallback if the tab closes offline. */ }
+    }
+    this.specialGame = null;
+    this.showView('home');
+  };
+
+  proto.specialSetupTab = function (tab) {
+    if (!this.specialGame) return;
+    if (this.specialGame.gameType === 'palermo' && this.specialGame.tab === 'local' && document.querySelector('[data-palermo-role]')) this.specialGame.selectedRoles = this.readSelectedPalermoRoles();
+    this.specialGame.tab = tab === 'online' ? 'online' : 'local';
+    if (this.specialGame.gameType === 'mystery') this.renderMysterySetup();
+    else this.renderPalermoSetup();
+  };
+
+  proto.specialRoomAction = async function (payload) {
+    const bridge = window.__JW_CLOUD_BRIDGE__;
+    if (!bridge) throw new Error('Δεν φορτώθηκε η υπηρεσία Online. Κάνε ανανέωση της σελίδας.');
+    if (!bridge.enabled) {
+      const ready = await (this.cloudReadyPromise || bridge.init());
+      if (!ready || !bridge.enabled) throw new Error('Δεν ολοκληρώθηκε η σύνδεση Firebase. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
+    }
+    if (typeof bridge.specialGameAction !== 'function') throw new Error('Η υπηρεσία ειδικών παιχνιδιών δεν είναι διαθέσιμη σε αυτή την έκδοση.');
+    try { return await bridge.specialGameAction(payload); }
+    catch (error) {
+      window.__BQ_TELEMETRY__?.capture('special-game-api', error?.message || 'Special game API request failed');
+      throw error;
+    }
+  };
+
+  proto.connectSpecialRoom = async function (isHost) {
+    const state = this.specialGame;
+    if (!state || state.connectionBusy) return;
+    state.connectionBusy = true;
+    const prefix = state.gameType === 'mystery' ? 'mystery' : 'palermo';
+    const name = (document.getElementById(`${prefix}-online-name`)?.value || '').trim().slice(0, 24);
+    const code = (document.getElementById(`${prefix}-online-code`)?.value || '').replace(/\D/g, '').slice(0, 4);
+    if (!name) {
+      state.connectionBusy = false;
+      this.showToast('Γράψε πρώτα το όνομά σου.', 'warning');
+      return;
+    }
+    if (!isHost && code.length !== 4) {
+      state.connectionBusy = false;
+      this.showToast('Πληκτρολόγησε τον τετραψήφιο κωδικό του δωματίου.', 'warning');
+      return;
+    }
+    const root = document.getElementById(`${prefix}-root`);
+    if (root) root.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    try {
+      const response = await this.specialRoomAction(isHost
+        ? { action: 'create', gameType: state.gameType, player: { name, avatar: '📖' } }
+        : { action: 'join', roomCode: code, player: { name, avatar: '📖' } });
+      state.mode = 'online';
+      state.room = response.room;
+      state.isHost = !!response.isHost;
+      state.myId = window.__JW_CLOUD_BRIDGE__?.user?.uid || null;
+      state.tab = 'online';
+      this.startSpecialPolling();
+      if (state.gameType === 'mystery') this.renderMysteryOnline();
+      else this.renderPalermoOnline();
+      this.showToast(isHost ? 'Δημιουργήθηκε το online δωμάτιο!' : 'Συνδέθηκες στο δωμάτιο!', 'success');
+    } catch (error) {
+      this.showToast(error?.message || 'Δεν ήταν δυνατή η σύνδεση στο δωμάτιο.', 'warning');
+      if (state.gameType === 'mystery') this.renderMysterySetup();
+      else this.renderPalermoSetup();
+    } finally {
+      state.connectionBusy = false;
+    }
+  };
+
+  proto.startSpecialPolling = function () {
+    this.stopSpecialPolling();
+    const state = this.specialGame;
+    if (!state?.room?.code) return;
+    const poll = async () => {
+      if (!this.specialGame || this.specialGame.pollingBusy || this.specialGame.actionBusy) return;
+      this.specialGame.pollingBusy = true;
+      try {
+        const response = await this.specialRoomAction({ action: 'get', roomCode: this.specialGame.room.code });
+        if (!this.specialGame) return;
+        this.specialGame.room = response.room;
+        this.specialGame.isHost = !!response.isHost;
+        if (this.specialGame.gameType === 'mystery') this.renderMysteryOnline();
+        else this.renderPalermoOnline();
+      } catch (error) {
+        const message = error?.message || 'Η online σύνδεση καθυστέρησε.';
+        if (this.specialGame && this.specialGame.lastPollError !== message && !/καθυστέρησε|timeout|network/i.test(message)) this.showToast(message, 'warning');
+        if (this.specialGame) this.specialGame.lastPollError = message;
+      } finally {
+        if (this.specialGame) this.specialGame.pollingBusy = false;
+      }
+    };
+    poll();
+    state.pollTimer = window.setInterval(poll, 2800);
+  };
+
+  proto.stopSpecialPolling = function () {
+    if (this.specialGame?.pollTimer) window.clearInterval(this.specialGame.pollTimer);
+    if (this.specialGame) this.specialGame.pollTimer = null;
+  };
+
+  proto.refreshSpecialRoom = async function (action, extra = {}) {
+    const state = this.specialGame;
+    if (!state?.room?.code || state.actionBusy) return null;
+    state.actionBusy = true;
+    try {
+      const response = await this.specialRoomAction({ action, roomCode: state.room.code, ...extra });
+      if (response.room) state.room = response.room;
+      if (state.gameType === 'mystery') this.renderMysteryOnline();
+      else this.renderPalermoOnline();
+      return response;
+    } finally { if (this.specialGame) this.specialGame.actionBusy = false; }
+  };
+
+
+  proto.copyTextFallback = async function (text, message = 'Αντιγράφηκε.') {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(String(text));
+      else {
+        const field = document.createElement('textarea');
+        field.value = String(text);
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('Η αντιγραφή δεν υποστηρίζεται από αυτή τη συσκευή.');
+      }
+      this.showToast(message, 'success');
+    } catch (error) { this.showToast(error?.message || 'Δεν έγινε αντιγραφή.', 'warning'); }
+  };
+
+  proto.renderSpecialModeTabs = function (tab) {
+    return `<div class="special-mode-tabs"><button type="button" class="${tab === 'local' ? 'active' : ''}" onclick="app.specialSetupTab('local')">📱 Μία συσκευή</button><button type="button" class="${tab === 'online' ? 'active' : ''}" onclick="app.specialSetupTab('online')">🌐 Online με φίλους</button></div>`;
+  };
+
+  proto.renderSpecialOnlineConnect = function (prefix, gameType) {
+    return `<div class="special-panel space-y-4">
+      <div class="flex items-center gap-3"><div class="text-3xl">🌐</div><div><h3 class="font-black text-slate-900">Online δωμάτιο</h3><p class="text-xs text-slate-500">Δημιούργησε δωμάτιο ή μπες με τον κωδικό ενός φίλου.</p></div></div>
+      <label class="block text-sm font-bold text-slate-700">Το όνομά σου<input id="${prefix}-online-name" maxlength="24" autocomplete="nickname" class="special-input mt-1" placeholder="π.χ. Κώστας"></label>
+      <div class="grid sm:grid-cols-2 gap-3"><button type="button" onclick="app.connectSpecialRoom(true)" class="special-primary-button">＋ Δημιουργία δωματίου</button><div class="space-y-2"><input id="${prefix}-online-code" inputmode="numeric" maxlength="4" class="special-input text-center tracking-[.35em] font-black" placeholder="ΚΩΔΙΚΟΣ"><button type="button" onclick="app.connectSpecialRoom(false)" class="special-secondary-button w-full">Είσοδος στο δωμάτιο →</button></div></div>
+      <p class="text-[11px] text-slate-500">Η online λειτουργία απαιτεί ενεργή σύνδεση Firebase και το ίδιο game build σε όλους τους παίκτες.</p>
+    </div>`;
+  };
+
+  // -------------------------- ΜΥΣΤΙΚΗ ΤΑΥΤΟΤΗΤΑ --------------------------
+  proto.renderMysterySetup = function () {
+    const root = document.getElementById('mystery-root');
+    const state = this.specialGame;
+    if (!root || !state) return;
+    root.innerHTML = `${this.renderSpecialModeTabs(state.tab)}${state.tab === 'local' ? `
+      <div class="special-panel space-y-4"><div><h3 class="text-lg font-black text-slate-900">📱 Παίξτε από μία συσκευή</h3><p class="text-sm text-slate-500 mt-1">Γράψτε τα ονόματα των παικτών. Θα παίζετε με τη σειρά, χωρίς να αποκαλύπτονται οι απαντήσεις πριν ολοκληρωθεί κάθε στοιχείο.</p></div>
+      <label class="block text-sm font-bold text-slate-700">Ονόματα παικτών (2–8, ένα ανά γραμμή)<textarea id="mystery-local-players" class="special-input mt-1 min-h-32" placeholder="Παίκτης 1&#10;Παίκτης 2">Παίκτης 1\nΠαίκτης 2</textarea></label>
+      <div class="flex flex-wrap gap-2"><button type="button" onclick="app.startMysteryLocal()" class="special-primary-button">🔎 Ξεκινήστε το μυστήριο</button><button type="button" onclick="app.startMysterySolo()" class="special-secondary-button">🎯 Ατομικό παιχνίδι</button></div></div>` : this.renderSpecialOnlineConnect('mystery', 'mystery')}`;
+  };
+
+  proto.startMysteryLocal = function () {
+    const names = makeNames(document.getElementById('mystery-local-players')?.value || '');
+    if (names.length < 2 || names.length > 8) { this.showToast('Η τοπική Μυστική Ταυτότητα χρειάζεται 2–8 διαφορετικά ονόματα.', 'warning'); return; }
+    this.beginMysteryLocal(names);
+  };
+
+  proto.startMysterySolo = function () {
+    const name = (document.getElementById('mystery-local-players')?.value || 'Εσύ').split(/[\n,;]/)[0].trim().slice(0, 24) || 'Εσύ';
+    this.beginMysteryLocal([name]);
+  };
+
+  proto.beginMysteryLocal = function (names) {
+    const cases = shuffled(DATA.mysteryCases).slice(0, 5);
+    this.specialGame.mode = 'local';
+    this.specialGame.local = {
+      players: names.map((name, index) => ({ id: `mystery-${index}`, name, score: 0, correct: 0, solved: false })),
+      cases, caseIndex: 0, clueIndex: 0, attempts: {}, turnIndex: 0, revealed: false, finished: false,
+      stageReady: false, lastPlayerId: null
+    };
+    this.showView('mystery');
+    this.renderMysteryLocal();
+  };
+
+  proto.currentMysteryStage = function () {
+    const game = this.specialGame?.local;
+    if (!game) return null;
+    const item = game.cases[game.caseIndex];
+    if (!item) return null;
+    const unsolved = game.players.filter(player => !player.solved);
+    const ordered = [...game.players.slice(game.turnIndex), ...game.players.slice(0, game.turnIndex)];
+    const current = ordered.find(player => !player.solved && !game.attempts[player.id]) || null;
+    return { item, unsolved, current };
+  };
+
+  proto.renderMysteryLocal = function () {
+    const root = document.getElementById('mystery-root');
+    const game = this.specialGame?.local;
+    if (!root || !game) return;
+    if (game.finished) {
+      const ranking = [...game.players].sort((a, b) => b.score - a.score);
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">🏆</div><h3 class="text-2xl font-black text-center">Ολοκληρώθηκε η Μυστική Ταυτότητα!</h3><p class="text-sm text-slate-500 text-center">Παίξατε ${game.cases.length} βιβλικά μυστήρια.</p><div class="space-y-2">${ranking.map((p, i) => `<div class="special-score-row"><strong>${i + 1}. ${html(p.name)}</strong><span>${p.correct} σωστές · ${p.score} πόντοι</span></div>`).join('')}</div><button type="button" onclick="app.openMysteryMode()" class="special-primary-button w-full">Παίξτε ξανά</button></div>`;
+      return;
+    }
+    const stage = this.currentMysteryStage();
+    if (!stage) { game.finished = true; this.renderMysteryLocal(); return; }
+    const { item, unsolved, current } = stage;
+    const allTried = !current && unsolved.length > 0;
+    const hasWinner = game.players.some(player => player.solved);
+    const stageDone = game.players.every(player => player.solved || game.attempts[player.id]);
+    const showReveal = !unsolved.length || (stageDone && game.clueIndex >= item.clues.length - 1);
+    const stageScore = [100, 70, 40][Math.min(2, game.clueIndex)];
+    root.innerHTML = `<div class="special-game-shell space-y-4">
+      <div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΜΥΣΤΙΚΗ ΤΑΥΤΟΤΗΤΑ · ${game.caseIndex + 1}/${game.cases.length}</div><h3 class="text-2xl font-black mt-1">Ποιο βιβλικό πρόσωπο είναι;</h3></div><div class="special-round-badge">${stageScore} πόντοι διαθέσιμοι</div></div>
+      <div class="grid sm:grid-cols-[1.2fr_.8fr] gap-4"><div class="space-y-3"><div class="special-panel"><div class="font-black text-indigo-900 mb-2">📜 Στοιχεία</div>${item.clues.slice(0, game.clueIndex + 1).map((clue, i) => `<div class="special-clue"><span>${i + 1}</span><p>${html(clue)}</p></div>`).join('')}
+      ${!showReveal && stageDone && game.clueIndex < 2 ? `<button type="button" onclick="app.revealMysteryLocalClue()" class="special-secondary-button w-full mt-3">🔓 Αποκάλυψε το επόμενο στοιχείο</button>` : ''}
+      ${showReveal ? `<div class="special-reveal-answer mt-4"><div class="text-xs font-black uppercase text-emerald-700">ΣΩΣΤΗ ΑΠΑΝΤΗΣΗ</div><div class="text-2xl font-black text-emerald-900">${html(item.answer)}</div><div class="text-xs text-slate-600 mt-1">📖 ${html(item.reference)}</div><button type="button" onclick="app.nextMysteryLocalCase()" class="special-primary-button w-full mt-3">Επόμενο μυστήριο →</button></div>` : ''}</div>
+      ${!showReveal && !stageDone && current ? `<div class="special-panel space-y-3"><div class="text-xs font-bold text-indigo-700">ΣΕΙΡΑ ΕΧΕΙ</div><div class="text-xl font-black text-slate-900">${html(current.name)}</div><p class="text-sm text-slate-500">Διάλεξε μία απάντηση. Η απάντηση δεν αποκαλύπτεται στους υπόλοιπους μέχρι να τελειώσει το στοιχείο.</p><div class="grid sm:grid-cols-2 gap-2">${item.options.map((option, i) => `<button type="button" onclick="app.submitMysteryLocalAnswer(${i})" class="special-option-button"><span>${'ΑΒΓΔ'[i]}</span>${html(option)}</button>`).join('')}</div></div>` : !showReveal && stageDone && !current ? `<div class="special-panel"><div class="font-black text-indigo-900">Όλοι έδωσαν την απάντησή τους.</div><p class="text-sm text-slate-600 mt-1">${hasWinner ? 'Υπάρχουν παίκτες που βρήκαν την ταυτότητα.' : 'Κανείς δεν το βρήκε ακόμη.'}</p><button type="button" onclick="app.revealMysteryLocalClue()" class="special-secondary-button w-full mt-3">${game.clueIndex < 2 ? 'Αποκάλυψε επόμενο στοιχείο' : 'Αποκάλυψε απάντηση'}</button></div>` : ''}</div>
+      <aside class="special-panel"><div class="font-black text-slate-900 mb-2">🏆 Βαθμολογία</div>${game.players.map(p => `<div class="special-score-row"><span>${html(p.name)} ${p.solved ? '✓' : ''}</span><strong>${p.score}</strong></div>`).join('')}<div class="text-[11px] text-slate-500 mt-3">Σωστή απάντηση στο 1ο στοιχείο: 100 πόντοι · 2ο: 70 · 3ο: 40.</div></aside></div>
+      <button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button>
+    </div>`;
+  };
+
+  proto.submitMysteryLocalAnswer = function (optionIndex) {
+    const game = this.specialGame?.local;
+    const stage = this.currentMysteryStage();
+    if (!game || !stage?.current || game.revealed) return;
+    const option = stage.item.options[Number(optionIndex)];
+    if (!option) return;
+    const player = stage.current;
+    game.attempts[player.id] = true;
+    game.lastPlayerId = player.id;
+    if (option === stage.item.answer) {
+      player.solved = true;
+      player.correct += 1;
+      player.score += [100, 70, 40][Math.min(2, game.clueIndex)];
+    }
+    const next = game.players.findIndex((candidate, index) => index > game.turnIndex && !candidate.solved && !game.attempts[candidate.id]);
+    const wrapped = game.players.findIndex(candidate => !candidate.solved && !game.attempts[candidate.id]);
+    game.turnIndex = next >= 0 ? next : wrapped >= 0 ? wrapped : 0;
+    this.renderMysteryLocal();
+  };
+
+  proto.revealMysteryLocalClue = function () {
+    const game = this.specialGame?.local;
+    if (!game) return;
+    const item = game.cases[game.caseIndex];
+    if (!item) return;
+    if (game.clueIndex < item.clues.length - 1) {
+      game.clueIndex += 1;
+      game.attempts = {};
+      game.turnIndex = 0;
+      game.players.forEach(player => { if (!player.solved) return; });
+    } else {
+      game.revealed = true;
+    }
+    this.renderMysteryLocal();
+  };
+
+  proto.nextMysteryLocalCase = function () {
+    const game = this.specialGame?.local;
+    if (!game) return;
+    game.caseIndex += 1;
+    if (game.caseIndex >= game.cases.length) game.finished = true;
+    else {
+      game.clueIndex = 0;
+      game.attempts = {};
+      game.players.forEach(player => { player.solved = false; });
+      game.turnIndex = 0;
+      game.revealed = false;
+    }
+    this.renderMysteryLocal();
+  };
+
+  proto.renderMysteryOnline = function () {
+    const root = document.getElementById('mystery-root');
+    const state = this.specialGame;
+    if (!root || !state) return;
+    const room = state.room;
+    if (!room) { this.renderMysterySetup(); return; }
+    const players = Array.isArray(room.players) ? room.players : [];
+    if (room.status === 'lobby') {
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-black uppercase text-emerald-700">ONLINE ΔΩΜΑΤΙΟ</div><h3 class="text-2xl font-black">Κωδικός: <span class="tracking-[.2em]">${html(room.code)}</span></h3></div><button type="button" onclick="app.copyTextFallback('${attr(room.code)}','Αντιγράφηκε ο κωδικός δωματίου.')" class="special-secondary-button">📋 Αντιγραφή κωδικού</button></div><div class="grid sm:grid-cols-2 gap-3">${players.map(p => `<div class="special-score-row"><span>${html(p.avatar)} ${html(p.name)}</span><strong>${p.id === room.hostId ? '👑 Host' : 'Συνδεδεμένος'}</strong></div>`).join('')}</div>${state.isHost ? `<button type="button" onclick="app.startMysteryOnline()" class="special-primary-button w-full" ${players.length < 2 ? 'disabled' : ''}>🔎 Ξεκίνα τη Μυστική Ταυτότητα</button>` : `<p class="text-sm text-slate-500 text-center">Περιμένεις τον δημιουργό να ξεκινήσει. Κάλεσε φίλους με τον κωδικό παραπάνω.</p>`}<button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από το δωμάτιο</button></div>`;
+      return;
+    }
+    const mystery = room.mystery || {};
+    if (room.status === 'finished') {
+      root.innerHTML = `<div class="special-panel text-center space-y-4"><div class="text-5xl">🏆</div><h3 class="text-2xl font-black">Η Μυστική Ταυτότητα ολοκληρώθηκε!</h3><div class="space-y-2 text-left">${players.slice().sort((a,b)=>b.score-a.score).map((p,i)=>`<div class="special-score-row"><span>${i+1}. ${html(p.name)}</span><strong>${p.score} πόντοι · ${p.correct} σωστές</strong></div>`).join('')}</div><button type="button" onclick="app.openMysteryMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
+      return;
+    }
+    const item = mystery.currentCase;
+    if (!item) {
+      root.innerHTML = `<div class="special-panel text-center space-y-3"><h3 class="text-2xl font-black">Η παρτίδα ολοκληρώθηκε!</h3>${players.slice().sort((a,b)=>b.score-a.score).map((p,i)=>`<div class="special-score-row"><span>${i+1}. ${html(p.name)}</span><strong>${p.score} πόντοι</strong></div>`).join('')}<button onclick="app.openMysteryMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
+      return;
+    }
+    const myAnswer = room.myAnswer;
+    root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ONLINE ΜΥΣΤΙΚΗ ΤΑΥΤΟΤΗΤΑ · ${mystery.caseIndex + 1}/${mystery.totalCases}</div><h3 class="text-2xl font-black mt-1">Ποιο βιβλικό πρόσωπο είναι;</h3></div><div class="special-round-badge">${mystery.answerCount}/${players.length} απαντήσεις</div></div><div class="grid sm:grid-cols-[1.2fr_.8fr] gap-4"><div class="special-panel space-y-3"><div class="font-black text-indigo-900">📜 Στοιχεία</div>${(item.clues || []).map((clue,i)=>`<div class="special-clue"><span>${i+1}</span><p>${html(clue)}</p></div>`).join('')}${myAnswer ? `<div class="special-reveal-answer"><strong>${myAnswer.correct ? '✅ Σωστά!' : '📖 Δοκίμασε την επόμενη φορά'}</strong><p>${html(myAnswer.answer || '')} · +${Number(myAnswer.points)||0} πόντοι</p><p class="text-xs">${html(myAnswer.reference || '')}</p></div>` : `<div class="grid sm:grid-cols-2 gap-2">${item.options.map((option,i)=>`<button onclick="app.submitMysteryOnlineAnswer(${i})" class="special-option-button"><span>${'ΑΒΓΔ'[i]}</span>${html(option)}</button>`).join('')}</div>`}${state.isHost ? `<div class="flex flex-wrap gap-2"><button onclick="app.revealMysteryOnlineClue()" class="special-secondary-button" ${mystery.clueIndex >= 2 ? 'disabled' : ''}>🔓 Επόμενο στοιχείο</button><button onclick="app.nextMysteryOnlineCase()" class="special-primary-button">Επόμενο μυστήριο →</button></div>` : '<p class="text-xs text-slate-500">Περιμένεις τα επόμενα στοιχεία από τον host.</p>'}</div><aside class="special-panel"><div class="font-black mb-2">🏆 Κατάταξη</div>${players.slice().sort((a,b)=>b.score-a.score).map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.score}</strong></div>`).join('')}</aside></div></div>`;
+  };
+
+  proto.startMysteryOnline = async function () { try { await this.refreshSpecialRoom('mysteryStart'); } catch (error) { this.showToast(error.message || 'Δεν ξεκίνησε η παρτίδα.', 'warning'); } };
+  proto.revealMysteryOnlineClue = async function () { try { await this.refreshSpecialRoom('mysteryReveal'); } catch (error) { this.showToast(error.message || 'Δεν αποκαλύφθηκε το στοιχείο.', 'warning'); } };
+  proto.submitMysteryOnlineAnswer = async function (index) {
+    const item = this.specialGame?.room?.mystery?.currentCase;
+    const answer = item?.options?.[Number(index)];
+    if (!answer) return;
+    try {
+      const result = await this.refreshSpecialRoom('mysteryAnswer', { answer });
+      this.showToast(result?.correct ? `Σωστά! +${result.points} πόντοι.` : 'Η απάντησή σου καταχωρίστηκε.', result?.correct ? 'success' : 'info');
+    } catch (error) { this.showToast(error.message || 'Δεν καταχωρίστηκε η απάντηση.', 'warning'); }
+  };
+  proto.nextMysteryOnlineCase = async function () { try { await this.refreshSpecialRoom('mysteryNext'); } catch (error) { this.showToast(error.message || 'Δεν προχώρησε το μυστήριο.', 'warning'); } };
+
+  // -------------------------- ΒΙΒΛΙΚΟ ΠΑΛΕΡΜΟ ----------------------------
+  proto.renderPalermoSetup = function () {
+    const root = document.getElementById('palermo-root');
+    const state = this.specialGame;
+    if (!root || !state) return;
+    const selected = state.selectedRoles || ['luke', 'paul', 'delilah', 'judas'];
+    root.innerHTML = `${this.renderSpecialModeTabs(state.tab)}${state.tab === 'local' ? `
+      <div class="special-panel space-y-4"><div><h3 class="text-lg font-black text-slate-900">📱 Παίξτε από μία συσκευή</h3><p class="text-sm text-slate-500 mt-1">Η συσκευή περνά από παίκτη σε παίκτη για να δει ο καθένας κρυφά τον ρόλο του. Χρειάζονται 6–16 παίκτες.</p></div>
+      <label class="block text-sm font-bold text-slate-700">Ονόματα παικτών<textarea id="palermo-local-players" class="special-input mt-1 min-h-36" placeholder="Παίκτης 1&#10;Παίκτης 2&#10;...">Παίκτης 1\nΠαίκτης 2\nΠαίκτης 3\nΠαίκτης 4\nΠαίκτης 5\nΠαίκτης 6\nΠαίκτης 7\nΠαίκτης 8</textarea></label>
+      <div class="special-role-config"><div class="font-black text-slate-900">⚖️ Επίλεξε τους ειδικούς ρόλους</div><p class="text-xs text-slate-500">Οι δύο δολοφόνοι (Κάιν και Αχαάβ) συμμετέχουν πάντα. Οι υπόλοιπες θέσεις συμπληρώνονται με Μαθητές του Ιησού.</p>
+      <div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id, label]) => `<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id) ? 'checked' : ''}><span>${html(label)}</span></label>`).join('')}</div></div>
+      <div class="flex flex-wrap gap-2"><button type="button" onclick="app.startPalermoLocal()" class="special-primary-button">🎭 Μοίρασε μυστικούς ρόλους</button><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button">📖 Οδηγίες παιχνιδιού</button></div></div>` : this.renderSpecialOnlineConnect('palermo', 'palermo')}`;
+  };
+
+  proto.readSelectedPalermoRoles = function () {
+    const selected = ['cain', 'ahab'];
+    document.querySelectorAll('[data-palermo-role]:checked').forEach(input => {
+      const id = input.getAttribute('data-palermo-role');
+      if (id === 'aquila') selected.push('aquila', 'priscilla');
+      else if (id === 'david') selected.push('david', 'jonathan');
+      else selected.push(id);
+    });
+    return [...new Set(selected)];
+  };
+
+  proto.assignPalermoLocalRoles = function (names, selectedRoles) {
+    if (!Array.isArray(names) || names.length < 6 || names.length > 16) throw new Error('Το Βιβλικό Παλέρμο χρειάζεται 6–16 παίκτες.');
+    const selected = new Set(['cain', 'ahab', ...(selectedRoles || [])]);
+    for (const id of selected) if (!ROLE_INFO[id] || id === 'disciple') throw new Error('Βρέθηκε μη έγκυρος ρόλος.');
+    for (const pair of [['aquila', 'priscilla'], ['david', 'jonathan']]) {
+      if (selected.has(pair[0]) !== selected.has(pair[1])) throw new Error('Οι ρόλοι των ζευγαριών πρέπει να επιλέγονται μαζί.');
+    }
+    if (selected.size > names.length) throw new Error(`Επίλεξες ${selected.size} ειδικούς ρόλους αλλά έχεις ${names.length} παίκτες. Πρόσθεσε παίκτες ή αφαίρεσε ρόλους.`);
+    const roleIds = [...selected];
+    while (roleIds.length < names.length) roleIds.push('disciple');
+    const players = shuffled(names).map((name, index) => ({ id: `palermo-${index}-${Math.random().toString(36).slice(2, 6)}`, name, alive: true, score: 0, ready: false }));
+    const roles = shuffled(roleIds);
+    players.forEach((player, index) => {
+      player.roleId = roles[index];
+      player.team = ROLE_INFO[roles[index]].team;
+      player.hasDefected = false;
+      player.abilityUsed = false;
+      player.knownKillers = [];
+      player.partnerId = null;
+      player.friendId = null;
+    });
+    const byRole = Object.fromEntries(players.map(player => [player.roleId, player.id]));
+    for (const [killer, other] of [['cain', 'ahab'], ['ahab', 'cain']]) {
+      const actor = players.find(player => player.roleId === killer);
+      if (actor && byRole[other]) actor.knownKillers = [byRole[other]];
+    }
+    const delilah = players.find(player => player.roleId === 'delilah');
+    if (delilah) delilah.knownKillers = [byRole.cain, byRole.ahab].filter(Boolean);
+    for (const [a, b] of [['aquila', 'priscilla']]) {
+      const first = players.find(player => player.roleId === a);
+      const second = players.find(player => player.roleId === b);
+      if (first && second) { first.partnerId = second.id; second.partnerId = first.id; }
+    }
+    for (const [a, b] of [['david', 'jonathan']]) {
+      const first = players.find(player => player.roleId === a);
+      const second = players.find(player => player.roleId === b);
+      if (first && second) { first.friendId = second.id; second.friendId = first.id; }
+    }
+    return players;
+  };
+
+  proto.startPalermoLocal = function () {
+    const names = makeNames(document.getElementById('palermo-local-players')?.value || '');
+    const selected = this.readSelectedPalermoRoles();
+    try {
+      const players = this.assignPalermoLocalRoles(names, selected);
+      this.specialGame.mode = 'local';
+      this.specialGame.local = {
+        players, selectedRoles: selected, phase: 'reveal', revealIndex: 0, roleShown: false,
+        day: 1, nightActions: {}, nightSteps: [], nightStepIndex: 0, votes: {}, voteIndex: 0,
+        eliminated: [], independentWinners: [], winner: null, privateMessage: '', lastEvent: 'Οι μυστικοί ρόλοι μοιράστηκαν.',
+        talkSeconds: 60
+      };
+      this.renderPalermoLocal();
+    } catch (error) { this.showToast(error.message || 'Δεν ξεκίνησε η παρτίδα.', 'warning'); }
+  };
+
+  proto.showPalermoRules = function () {
+    if (this.specialGame?.tab === 'local') this.specialGame.selectedRoles = this.readSelectedPalermoRoles();
+    const root = document.getElementById('palermo-root');
+    if (!root) return;
+    root.innerHTML = `<div class="special-panel space-y-4"><h3 class="text-2xl font-black">📖 Πώς παίζεται το Βιβλικό Παλέρμο</h3><ol class="list-decimal pl-5 space-y-2 text-sm text-slate-700"><li>Κάθε παίκτης βλέπει κρυφά τον ρόλο του.</li><li>Τη νύχτα οι δολοφόνοι επιλέγουν κοινό στόχο. Ο Λουκάς προστατεύει και ο Παύλος ερευνά.</li><li>Την ημέρα όλοι συζητούν. Ο Ιούδας μπορεί μία φορά να αλλάξει κρυφά ομάδα.</li><li>Οι ζωντανοί παίκτες ψηφίζουν μυστικά. Σε ισοψηφία δεν αποχωρεί κανείς.</li><li>Οι καλοί κερδίζουν όταν απομακρυνθούν όλοι οι κακοί. Οι κακοί κερδίζουν όταν φτάσουν αριθμητικά τους καλούς. Η Ιεζάβελ έχει ατομική νίκη αν απομακρυνθεί με ψηφοφορία.</li></ol><p class="text-xs text-amber-900 bg-amber-50 rounded-xl p-3">Οι βιβλικές αναφορές τεκμηριώνουν το ιστορικό πρόσωπο. Οι ειδικές ικανότητες είναι κανόνες του παιχνιδιού.</p><button type="button" onclick="app.renderPalermoSetup()" class="special-primary-button">Επιστροφή στις ρυθμίσεις</button></div>`;
+  };
+
+  proto.localPalermoRole = function (player) {
+    const info = ROLE_INFO[player.roleId] || ROLE_INFO.disciple;
+    const known = (player.knownKillers || []).map(id => this.specialGame.local.players.find(other => other.id === id)?.name).filter(Boolean);
+    const partner = player.partnerId || player.friendId;
+    const partnerName = partner ? this.specialGame.local.players.find(other => other.id === partner)?.name : '';
+    return { ...info, roleId: player.roleId, known, partnerName, partnerLabel: player.partnerId ? 'Συνδεδεμένος σύντροφος' : player.friendId ? 'Πιστός φίλος' : '', hasDefected: player.hasDefected, abilityUsed: player.abilityUsed };
+  };
+
+  proto.alivePalermoLocalPlayers = function () {
+    return (this.specialGame?.local?.players || []).filter(player => player.alive);
+  };
+
+  proto.checkLocalPalermoWinner = function () {
+    const game = this.specialGame?.local;
+    if (!game) return null;
+    const alive = game.players.filter(player => player.alive);
+    const evil = alive.filter(player => player.team === 'evil').length;
+    const good = alive.filter(player => player.team === 'good').length;
+    if (!evil) game.winner = 'good';
+    else if (evil >= good) game.winner = 'evil';
+    if (game.winner) game.phase = 'finished';
+    return game.winner;
+  };
+
+  proto.eliminateLocalPalermoPlayer = function (playerId, cause) {
+    const game = this.specialGame.local;
+    const player = game.players.find(item => item.id === playerId);
+    if (!player || !player.alive) return [];
+    player.alive = false;
+    const removed = [{ id: player.id, name: player.name, cause }];
+    if (player.partnerId) {
+      const partner = game.players.find(item => item.id === player.partnerId);
+      if (partner?.alive) { partner.alive = false; removed.push({ id: partner.id, name: partner.name, cause: 'αποχώρηση συντρόφου' }); }
+    }
+    if (player.roleId === 'jezebel' && cause === 'ψηφοφορία') game.independentWinners.push(player.id);
+    game.eliminated.push(...removed);
+    return removed;
+  };
+
+  proto.beginLocalPalermoNight = function () {
+    const game = this.specialGame?.local;
+    if (!game) return;
+    game.phase = 'night';
+    game.privateMessage = '';
+    game.nightActions = {};
+    game.nightSteps = [];
+    const living = game.players.filter(player => player.alive);
+    const killers = living.filter(player => ['cain', 'ahab'].includes(player.roleId));
+    const doctor = living.find(player => player.roleId === 'luke');
+    const investigator = living.find(player => player.roleId === 'paul');
+    killers.forEach(killer => game.nightSteps.push({ kind: 'kill', actorId: killer.id, title: `${ROLE_INFO[killer.roleId]?.title || 'Δολοφόνος'} — μυστική επιλογή` }));
+    if (doctor) game.nightSteps.push({ kind: 'protect', actorId: doctor.id, title: 'Λουκάς — προστασία' });
+    if (investigator) game.nightSteps.push({ kind: 'investigate', actorId: investigator.id, title: 'Παύλος — έρευνα' });
+    game.nightStepIndex = 0;
+    if (!game.nightSteps.length) this.resolveLocalPalermoNight();
+    else this.renderPalermoLocal();
+  };
+
+  proto.resolveLocalPalermoNight = function () {
+    const game = this.specialGame?.local;
+    if (!game) return;
+    const killVotes = Array.isArray(game.nightActions.killVotes) ? game.nightActions.killVotes : [];
+    const killCounts = new Map();
+    killVotes.forEach(target => killCounts.set(target, (killCounts.get(target) || 0) + 1));
+    const killRanking = [...killCounts.entries()].sort((a,b) => b[1] - a[1]);
+    const nominatedTarget = killRanking.length && (!killRanking[1] || killRanking[0][1] > killRanking[1][1]) ? killRanking[0][0] : null;
+    const nominatedPlayer = game.players.find(player => player.id === nominatedTarget);
+    const killTarget = nominatedPlayer?.team !== 'evil' ? nominatedTarget : null;
+    const protectedTarget = game.nightActions.protect || null;
+    let removed = [];
+    if (killTarget && killTarget !== protectedTarget) removed = this.eliminateLocalPalermoPlayer(killTarget, 'νυχτερινή επίθεση');
+    game.lastEvent = removed.length ? `Τη νύχτα αποχώρησε: ${removed.map(item => item.name).join(' και ')}.` : 'Η πόλη ξύπνησε χωρίς αποχώρηση αυτή τη νύχτα.';
+    game.phase = 'day';
+    game.votes = {};
+    game.voteIndex = 0;
+    if (this.checkLocalPalermoWinner()) return this.renderPalermoLocal();
+    this.renderPalermoLocal();
+  };
+
+  proto.renderPalermoLocal = function () {
+    const root = document.getElementById('palermo-root');
+    const game = this.specialGame?.local;
+    if (!root || !game) return;
+    const living = this.alivePalermoLocalPlayers();
+    if (game.phase === 'reveal') {
+      const player = game.players[game.revealIndex];
+      if (!player) { this.beginLocalPalermoNight(); return; }
+      const role = this.localPalermoRole(player);
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΜΟΙΡΑΣΜΑ ΡΟΛΩΝ</div><h3 class="text-2xl font-black mt-1">Πάσαρε τη συσκευή</h3></div><div class="special-round-badge">${game.revealIndex + 1}/${game.players.length}</div></div><div class="special-panel text-center space-y-4"><div class="text-xs font-black uppercase text-indigo-700">Επόμενος παίκτης</div><div class="text-3xl font-black">${html(player.name)}</div>${game.roleShown ? `${roleCard({ ...role, image: role.image })}<div class="rounded-xl bg-amber-50 p-3 text-left text-sm text-amber-950"><strong>Η μυστική σου αποστολή</strong><p class="mt-1">${html(role.instructions || role.description)}</p>${role.known?.length ? `<p class="mt-2 font-bold">Γνωρίζεις: ${role.known.map(html).join(', ')}</p>` : ''}${role.partnerName ? `<p class="mt-2 font-bold">${html(role.partnerLabel || 'Γνωρίζεις')}: ${html(role.partnerName)}</p>` : ''}</div><button type="button" onclick="app.hideLocalPalermoRole()" class="special-primary-button w-full">Απόκρυψε τον ρόλο &amp; επόμενος →</button>` : `<p class="text-sm text-slate-500">Μόνο ο ${html(player.name)} πρέπει να κοιτάξει την οθόνη.</p><button type="button" onclick="app.revealLocalPalermoRole()" class="special-primary-button w-full">👁️ Δες τον μυστικό ρόλο</button>`}</div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
+      return;
+    }
+    if (game.phase === 'night') {
+      const step = game.nightSteps[game.nightStepIndex];
+      if (!step) { this.resolveLocalPalermoNight(); return; }
+      const actor = game.players.find(player => player.id === step.actorId);
+      const targets = living.filter(player => player.id !== actor?.id && (step.kind !== 'kill' || !(actor?.knownKillers || []).includes(player.id)));
+      const instruction = step.kind === 'kill' ? 'Δώσε τη συσκευή στον συγκεκριμένο δολοφόνο. Ο Κάιν και ο Αχαάβ ψηφίζουν ξεχωριστά και η επίθεση γίνεται μόνο αν συμφωνήσουν στον ίδιο στόχο.' : step.kind === 'protect' ? 'Επίλεξε έναν παίκτη που θέλεις να προστατεύσεις από την επίθεση.' : 'Επίλεξε έναν παίκτη για να ερευνήσεις. Το αποτέλεσμα προορίζεται μόνο για τον Παύλο.';
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-indigo-100">ΝΥΧΤΑ ${game.day}</div><h3 class="text-2xl font-black mt-1">Μυστική ενέργεια</h3></div><div class="special-round-badge">${game.nightStepIndex + 1}/${game.nightSteps.length}</div></div><div class="special-panel space-y-3"><div class="text-xs font-black text-indigo-700">ΔΩΣΕ ΤΗ ΣΥΣΚΕΥΗ ΣΤΟΝ</div><div class="text-2xl font-black">${html(actor?.name || 'Παίκτη')}</div><div class="text-lg font-extrabold text-slate-800">${html(step.title)}</div><p class="text-sm text-slate-600">${html(instruction)}</p><div class="grid sm:grid-cols-2 gap-2">${targets.map(target => `<button type="button" onclick="app.submitLocalPalermoNightAction('${attr(step.kind)}','${attr(target.id)}')" class="special-option-button"><span>👤</span>${html(target.name)}</button>`).join('')}</div></div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
+      return;
+    }
+    if (game.phase === 'private-result') {
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΜΥΣΤΙΚΗ ΠΛΗΡΟΦΟΡΙΑ</div><h3 class="text-2xl font-black mt-1">Μόνο εσύ βλέπεις αυτή την οθόνη</h3></div><div class="special-round-badge">Ιδιωτικό</div></div><div class="special-panel space-y-3"><p class="text-xs font-black text-indigo-700">ΜΗΝ ΔΕΙΞΕΙΣ ΤΟ ΑΠΟΤΕΛΕΣΜΑ ΣΤΟΥΣ ΑΛΛΟΥΣ</p><div class="special-private-message text-base">${html(game.privateMessage || 'Δεν υπάρχει νέα μυστική πληροφορία.')}</div><button type="button" onclick="app.clearPalermoPrivateMessage()" class="special-primary-button w-full">Απόκρυψε το μυστικό και συνέχισε</button></div></div>`;
+      return;
+    }
+    if (game.phase === 'day') {
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΗΜΕΡΑ ${game.day}</div><h3 class="text-2xl font-black mt-1">Η πόλη ξυπνά</h3></div><div class="special-round-badge">${living.length} ζωντανοί</div></div><div class="special-panel space-y-3"><div class="text-lg font-black">☀️ ${html(game.lastEvent)}</div><p class="text-sm text-slate-600">Συζητήστε για 60 δευτερόλεπτα. Ποιος φαίνεται ύποπτος; Ποιος προσπαθεί να αποπροσανατολίσει την πόλη;</p><div class="grid sm:grid-cols-2 gap-2">${living.map(player => `<div class="special-score-row"><span>${html(player.name)}</span><strong>Παραμένει</strong></div>`).join('')}</div><div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3"><div class="font-black text-indigo-900">🎭 Μυστική επιλογή ημέρας</div><p class="text-xs text-indigo-800 mt-1">Αν έχεις τον ειδικό ρόλο που μπορεί να αλλάξει συμμαχία, μπορείς να ενεργοποιήσεις την ιδιότητά σου. Δώσε τη συσκευή μόνο στον παίκτη που βλέπει τον δικό του μυστικό ρόλο.</p><button type="button" onclick="app.localJudasDefect()" class="special-secondary-button w-full mt-2">Έλεγχος μυστικής ιδιότητας</button></div><button type="button" onclick="app.startLocalPalermoVote()" class="special-primary-button w-full">⚖️ Ξεκίνα τη μυστική ψηφοφορία</button></div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
+      return;
+    }
+    if (game.phase === 'vote') {
+      const voter = living[game.voteIndex];
+      if (!voter) { this.resolveLocalPalermoVote(); return; }
+      const targets = living.filter(player => player.id !== voter.id);
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΗΜΕΡΑ ${game.day}</div><h3 class="text-2xl font-black mt-1">Μυστική ψηφοφορία</h3></div><div class="special-round-badge">${game.voteIndex + 1}/${living.length}</div></div><div class="special-panel space-y-3"><div class="text-xs font-black text-indigo-700">ΔΩΣΕ ΤΗ ΣΥΣΚΕΥΗ ΣΤΟΝ</div><div class="text-2xl font-black">${html(voter.name)}</div><p class="text-sm text-slate-600">Επίλεξε ποιον θεωρείς ύποπτο. Η ψήφος σου δεν εμφανίζεται στους άλλους.</p><div class="grid sm:grid-cols-2 gap-2">${targets.map(target => `<button type="button" onclick="app.submitLocalPalermoVote('${attr(target.id)}')" class="special-option-button"><span>🗳️</span>${html(target.name)}</button>`).join('')}</div></div></div>`;
+      return;
+    }
+    if (game.phase === 'vote-result') {
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-4xl text-center">⚖️</div><h3 class="text-2xl font-black text-center">Αποτέλεσμα ψηφοφορίας</h3><p class="text-center text-slate-700">${html(game.lastEvent)}</p>${game.lastVoteTarget ? `<div class="rounded-xl bg-slate-50 p-3 text-center"><div class="text-xs text-slate-500">Περισσότερες ψήφοι</div><div class="text-xl font-black">${html(game.lastVoteTarget)}</div></div>` : ''}${game.independentWinners.length ? `<div class="rounded-xl bg-amber-50 p-3 text-amber-950">👑 Η Ιεζάβελ κέρδισε την προσωπική της αποστολή!</div>` : ''}<button type="button" onclick="app.continueLocalPalermo()" class="special-primary-button w-full">${game.phaseNext === 'finished' ? 'Δες το τελικό αποτέλεσμα' : 'Συνέχεια στη νύχτα →'}</button></div>`;
+      return;
+    }
+    if (game.phase === 'finished') {
+      const roleSummary = game.players.map(player => ({ ...player, role: ROLE_INFO[player.roleId]?.title || 'Μαθητής' }));
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">${game.winner === 'evil' ? '🎭' : '🏆'}</div><h3 class="text-2xl font-black text-center">${game.winner === 'evil' ? 'Οι κακοί επικράτησαν!' : 'Οι καλοί νίκησαν!'}</h3>${game.independentWinners.length ? `<p class="text-center text-amber-800 font-bold">Η Ιεζάβελ πέτυχε επίσης την προσωπική της νίκη.</p>` : ''}<div class="space-y-2">${roleSummary.map(player => `<div class="special-score-row"><span>${html(player.name)} <span class="text-xs text-slate-500">— ${html(player.role)}</span></span><strong>${player.alive ? 'Ζωντανός' : 'Αποχώρησε'}</strong></div>`).join('')}</div><button type="button" onclick="app.openPalermoMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
+      return;
+    }
+  };
+
+  proto.revealLocalPalermoRole = function () { if (this.specialGame?.local?.phase !== 'reveal') return; this.specialGame.local.roleShown = true; this.renderPalermoLocal(); };
+  proto.hideLocalPalermoRole = function () {
+    const game = this.specialGame?.local;
+    if (!game || game.phase !== 'reveal') return;
+    game.roleShown = false;
+    game.revealIndex += 1;
+    if (game.revealIndex >= game.players.length) this.beginLocalPalermoNight();
+    else this.renderPalermoLocal();
+  };
+
+  proto.submitLocalPalermoNightAction = function (kind, targetId) {
+    const game = this.specialGame?.local;
+    const step = game?.nightSteps?.[game.nightStepIndex];
+    if (!game || game.phase !== 'night' || !step || step.kind !== kind) return;
+    if (!game.players.some(player => player.id === targetId && player.alive && player.id !== step.actorId)) return;
+    if (kind === 'kill') {
+      game.nightActions.killVotes ||= [];
+      game.nightActions.killVotes.push(targetId);
+    } else game.nightActions[kind] = targetId;
+    if (kind === 'investigate') {
+      const target = game.players.find(player => player.id === targetId);
+      const result = target?.team === 'evil' && target.roleId !== 'ahab' ? 'Στην ομάδα των κακών' : 'Δεν εντοπίστηκε ως μέλος των κακών';
+      game.privateMessage = `Παύλε, η έρευνά σου για τον/την ${target?.name || 'παίκτη'}: ${result}. Κράτησέ το απολύτως μυστικό.`;
+      game.nightStepIndex += 1;
+      game.privatePhaseReturn = 'night';
+      game.phase = 'private-result';
+      this.renderPalermoLocal();
+      return;
+    }
+    game.nightStepIndex += 1;
+    if (game.nightStepIndex >= game.nightSteps.length) this.resolveLocalPalermoNight();
+    else this.renderPalermoLocal();
+  };
+
+  proto.clearPalermoPrivateMessage = function () {
+    const game = this.specialGame?.local;
+    if (!game) return;
+    const returnPhase = game.privatePhaseReturn || 'day';
+    game.privateMessage = '';
+    game.privatePhaseReturn = '';
+    game.phase = returnPhase;
+    if (returnPhase === 'night' && game.nightStepIndex >= game.nightSteps.length) this.resolveLocalPalermoNight();
+    else this.renderPalermoLocal();
+  };
+
+  proto.localJudasDefect = function () {
+    const game = this.specialGame?.local;
+    const judas = game?.players?.find(player => player.roleId === 'judas' && player.alive && player.team === 'good' && !player.hasDefected);
+    if (!game || game.phase !== 'day' || !judas) return;
+    judas.team = 'evil';
+    judas.hasDefected = true;
+    judas.abilityUsed = true;
+    const killers = game.players.filter(player => ['cain', 'ahab'].includes(player.roleId)).map(player => player.name);
+    judas.knownKillers = game.players.filter(player => ['cain', 'ahab'].includes(player.roleId)).map(player => player.id);
+    game.privateMessage = `Ιούδα, πέρασες στους κακούς. Γνωρίζεις τώρα τους δολοφόνους: ${killers.join(' και ')}. Από εδώ και πέρα κερδίζεις μαζί τους.`;
+    game.privatePhaseReturn = 'day';
+    game.phase = 'private-result';
+    this.checkLocalPalermoWinner();
+    this.renderPalermoLocal();
+  };
+
+  proto.startLocalPalermoVote = function () { const game = this.specialGame?.local; if (!game || game.phase !== 'day') return; game.phase = 'vote'; game.voteIndex = 0; game.votes = {}; this.renderPalermoLocal(); };
+  proto.submitLocalPalermoVote = function (targetId) {
+    const game = this.specialGame?.local;
+    const living = this.alivePalermoLocalPlayers();
+    const voter = living[game?.voteIndex || 0];
+    if (!game || game.phase !== 'vote' || !voter || !living.some(player => player.id === targetId && player.id !== voter.id)) return;
+    game.votes[voter.id] = targetId;
+    game.voteIndex += 1;
+    if (game.voteIndex >= living.length) this.resolveLocalPalermoVote();
+    else this.renderPalermoLocal();
+  };
+
+  proto.resolveLocalPalermoVote = function () {
+    const game = this.specialGame?.local;
+    if (!game) return;
+    const counts = new Map();
+    Object.values(game.votes || {}).forEach(target => counts.set(target, (counts.get(target) || 0) + 1));
+    const sorted = [...counts.entries()].sort((a,b) => b[1] - a[1]);
+    let removed = [];
+    if (sorted.length && (!sorted[1] || sorted[0][1] > sorted[1][1])) {
+      const target = game.players.find(player => player.id === sorted[0][0]);
+      if (target) {
+        game.lastVoteTarget = target.name;
+        removed = this.eliminateLocalPalermoPlayer(target.id, 'ψηφοφορία');
+      }
+      game.lastEvent = removed.length ? `Η ψηφοφορία απομάκρυνε ${removed.map(item => item.name).join(' και ')}.` : 'Η ψηφοφορία δεν άλλαξε την κατάσταση της πόλης.';
+    } else {
+      game.lastVoteTarget = '';
+      game.lastEvent = 'Η ψηφοφορία έληξε ισόπαλη. Κανείς δεν αποχώρησε.';
+    }
+    game.phaseNext = this.checkLocalPalermoWinner() ? 'finished' : 'night';
+    game.phase = 'vote-result';
+    this.renderPalermoLocal();
+  };
+
+  proto.continueLocalPalermo = function () {
+    const game = this.specialGame?.local;
+    if (!game || game.phase !== 'vote-result') return;
+    if (game.phaseNext === 'finished') game.phase = 'finished';
+    else { game.day += 1; this.beginLocalPalermoNight(); }
+    this.renderPalermoLocal();
+  };
+
+  proto.renderPalermoOnline = function () {
+    const root = document.getElementById('palermo-root');
+    const state = this.specialGame;
+    const room = state?.room;
+    if (!root || !state) return;
+    if (!room) { this.renderPalermoSetup(); return; }
+    const players = Array.isArray(room.players) ? room.players : [];
+    const me = players.find(player => player.id === state.myId);
+    const game = room.palermo || {};
+    if (room.status === 'lobby') {
+      const selected = state.selectedRoles || ['luke', 'paul', 'delilah', 'judas'];
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-black uppercase text-violet-700">ONLINE ΠΑΛΕΡΜΟ</div><h3 class="text-2xl font-black">Κωδικός: <span class="tracking-[.2em]">${html(room.code)}</span></h3></div><button type="button" onclick="app.copyTextFallback('${attr(room.code)}','Αντιγράφηκε ο κωδικός δωματίου.')" class="special-secondary-button">📋 Αντιγραφή κωδικού</button></div><div class="grid sm:grid-cols-2 gap-2">${players.map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.id===room.hostId?'👑 Host':'Παίκτης'}</strong></div>`).join('')}</div>${state.isHost ? `<div class="special-role-config"><div class="font-black">Επιλογή ειδικών ρόλων</div><p class="text-xs text-slate-500">Κάιν και Αχαάβ συμμετέχουν πάντα. Οι υπόλοιποι συμπληρώνονται ως Μαθητές.</p><div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id,label])=>`<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id)?'checked':''}><span>${html(label)}</span></label>`).join('')}</div><button type="button" onclick="app.startPalermoOnline()" class="special-primary-button w-full mt-3" ${players.length<6?'disabled':''}>🎭 Μοίρασε μυστικούς ρόλους</button></div>` : '<p class="text-sm text-slate-500 text-center">Περιμένεις τον host. Χρειάζονται τουλάχιστον 6 παίκτες.</p>'}<button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από το δωμάτιο</button></div>`;
+      return;
+    }
+    const oldChatElement = document.getElementById('palermo-chat-message');
+    const oldChatDraft = oldChatElement?.value || '';
+    const hadChatFocus = document.activeElement === oldChatElement;
+    const oldCaret = oldChatElement?.selectionStart ?? oldChatDraft.length;
+    const myRole = room.myRole;
+    if (room.status === 'finished' || game.phase === 'finished') {
+      const winnerText = game.winner === 'evil' ? 'Οι κακοί επικράτησαν!' : game.winner === 'good' ? 'Οι καλοί νίκησαν!' : 'Η παρτίδα ολοκληρώθηκε!';
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">🏆</div><h3 class="text-2xl font-black text-center">${winnerText}</h3>${(game.independentWinners||[]).length?'<p class="text-center text-amber-800 font-bold">Η Ιεζάβελ κέρδισε την προσωπική της αποστολή.</p>':''}<div class="space-y-2">${(room.finalRoles||[]).map(player=>`<div class="special-score-row"><span>${html(player.name)} <span class="text-xs text-slate-500">— ${html(player.title)} · ${player.team === 'evil' ? 'Κακοί' : player.team === 'independent' ? 'Ανεξάρτητη' : 'Καλοί'}</span></span><strong>${player.alive?'Ζωντανός':'Αποχώρησε'}</strong></div>`).join('')}</div><button type="button" onclick="app.openPalermoMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
+      return;
+    }
+    if (!myRole) {
+      root.innerHTML = `<div class="special-panel text-center"><div class="text-3xl">⏳</div><p class="font-bold mt-2">Φόρτωση της μυστικής κάρτας σου…</p></div>`;
+      return;
+    }
+    const role = { ...ROLE_INFO[myRole.roleId], ...myRole, image: roleImage(myRole.roleId) };
+    const aliveOthers = players.filter(player => player.alive && player.id !== state.myId);
+    const notification = myRole.investigatorResult ? `<div class="special-private-message"><strong>${html(myRole.investigatorResult.title)}</strong><p>${html(myRole.investigatorResult.message)}</p></div>` : '';
+    let content = '';
+    if (game.phase === 'role-reveal') {
+      content = `${roleCard(role, `<div class="text-xs text-indigo-700 mt-2">${role.knownKillers?.length ? `Γνωρίζεις: ${role.knownKillers.map(html).join(', ')}` : ''}${role.partner ? `${html(role.partnerLabel || 'Γνωρίζεις')} : ${html(role.partner)}` : ''}</div>`)}<p class="text-sm text-slate-600">Διάβασε τη μυστική αποστολή σου και δήλωσε ότι είσαι έτοιμος.</p><button type="button" onclick="app.submitPalermoReady()" class="special-primary-button w-full" ${me?.ready?'disabled':''}>${me?.ready?'✓ Δήλωσες έτοιμος':'Είμαι έτοιμος'}</button><p class="text-xs text-slate-500">Έτοιμοι: ${players.filter(p=>p.ready).length}/${players.length}</p>`;
+    } else if (game.phase === 'night') {
+      const canAct = !myRole.myActionSubmitted && ['kill','protect','investigate'].includes(myRole.ability) && me?.alive;
+      content = `${notification}${canAct ? `<div class="font-black text-slate-900">${myRole.ability==='kill'?'🌑 Επιλογή στόχου δολοφόνων':myRole.ability==='protect'?'🛡️ Ποιον θα προστατεύσεις;':'🔎 Ποιον θα ερευνήσεις;'}</div><p class="text-xs text-slate-500">${myRole.ability==='kill'?'Ο Κάιν και ο Αχαάβ πρέπει να επιλέξουν τον ίδιο στόχο.':myRole.ability==='protect'?'Η προστασία αποτρέπει μία νυχτερινή επίθεση.':'Το αποτέλεσμα θα το δεις μόνο εσύ.'}</p><div class="grid sm:grid-cols-2 gap-2">${aliveOthers.filter(p=>myRole.ability!=='kill'||!(myRole.knownKillerIds||[]).includes(p.id)).map(p=>`<button onclick="app.submitPalermoOnlineNightAction('${attr(myRole.ability)}','${attr(p.id)}')" class="special-option-button"><span>👤</span>${html(p.name)}</button>`).join('')}</div>` : `<p class="text-sm text-slate-600">${me?.alive ? 'Η νυχτερινή σου ενέργεια ολοκληρώθηκε ή ο ρόλος σου δεν έχει νυχτερινή ενέργεια.' : 'Έχεις αποχωρήσει από την παρτίδα.'} Περίμενε να ολοκληρωθεί η νύχτα.</p>`}${state.isHost?'<button type="button" onclick="app.resolvePalermoOnlineNight()" class="special-primary-button w-full">🌅 Ολοκλήρωση νύχτας</button>':''}`;
+    } else if (game.phase === 'day') {
+      content = `${notification}<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-950">${html(game.message || 'Η πόλη ξύπνησε. Συζητήστε και προσπαθήστε να καταλάβετε ποιοι είναι οι δολοφόνοι.')}</div>${myRole.roleId==='judas' && !myRole.hasDefected && me?.alive ? '<button type="button" onclick="app.judasDefectOnline()" class="special-danger-button w-full">🎭 Πρόδωσε την ομάδα και άλλαξε πλευρά</button>' : ''}<div class="font-black text-slate-900">💬 Συζήτηση</div><div class="special-chat-log">${(game.chat||[]).map(item=>`<div><strong>${html(item.name)}:</strong> ${html(item.message)}</div>`).join('') || '<p class="text-slate-400">Δεν έχουν σταλεί μηνύματα.</p>'}</div><div class="flex gap-2"><input id="palermo-chat-message" maxlength="240" class="special-input" placeholder="Γράψε μήνυμα…"><button type="button" onclick="app.sendPalermoOnlineChat()" class="special-secondary-button">Αποστολή</button></div>${me?.alive && !myRole.myVoteSubmitted ? `<div class="font-black text-slate-900 mt-2">🗳️ Ψήφισε ποιον θεωρείς ύποπτο</div><div class="grid sm:grid-cols-2 gap-2">${aliveOthers.map(p=>`<button onclick="app.submitPalermoOnlineVote('${attr(p.id)}')" class="special-option-button"><span>🗳️</span>${html(p.name)}</button>`).join('')}</div>` : '<p class="text-sm text-slate-500">Η ψήφος σου καταχωρίστηκε ή δεν μπορείς να ψηφίσεις.</p>'}${state.isHost?`<button type="button" onclick="app.resolvePalermoOnlineVote()" class="special-primary-button w-full">Καταμέτρηση ψήφων (${game.voteCount}/${game.livingCount})</button>`:''}`;
+    }
+    root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΒΙΒΛΙΚΟ ΠΑΛΕΡΜΟ · ΗΜΕΡΑ ${game.day||0}</div><h3 class="text-2xl font-black mt-1">${game.phase==='night'?'🌙 Νύχτα':game.phase==='day'?'☀️ Η πόλη ξυπνά':'🎭 Οι μυστικοί ρόλοι'}</h3></div><div class="special-round-badge">${players.filter(p=>p.alive).length} ζωντανοί</div></div><div class="grid sm:grid-cols-[1fr_.7fr] gap-4"><div class="special-panel space-y-3">${content}</div><aside class="special-panel"><div class="font-black mb-2">👥 Παίκτες</div>${players.map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.alive?'🟢':'⚫'}</strong></div>`).join('')}<div class="text-[11px] text-slate-500 mt-3">Ο ρόλος σου είναι ιδιωτικός. Μην κοινοποιείς την κάρτα σου.</div></aside></div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από την παρτίδα</button></div>`;
+    const chatInput = document.getElementById('palermo-chat-message');
+    if (chatInput) {
+      if (oldChatDraft) chatInput.value = oldChatDraft;
+      if (hadChatFocus) { chatInput.focus({ preventScroll: true }); try { chatInput.setSelectionRange(oldCaret, oldCaret); } catch (_) {} }
+    }
+  };
+
+  proto.startPalermoOnline = async function () {
+    const selected = this.readSelectedPalermoRoles();
+    this.specialGame.selectedRoles = selected;
+    try { await this.refreshSpecialRoom('palermoStart', { selectedRoles: selected }); }
+    catch (error) { this.showToast(error.message || 'Δεν μοιράστηκαν οι ρόλοι.', 'warning'); }
+  };
+
+  proto.submitPalermoReady = async function () { try { await this.refreshSpecialRoom('palermoReady'); } catch (error) { this.showToast(error.message || 'Δεν καταχωρίστηκε η ετοιμότητα.', 'warning'); } };
+  proto.submitPalermoOnlineNightAction = async function (ability, targetUid) {
+    const type = ability === 'protect' ? 'protect' : ability === 'investigate' ? 'investigate' : 'kill';
+    try { await this.refreshSpecialRoom('palermoNightAction', { type, targetUid }); this.showToast('Η μυστική σου ενέργεια καταχωρίστηκε.', 'success'); }
+    catch (error) { this.showToast(error.message || 'Δεν καταχωρίστηκε η ενέργεια.', 'warning'); }
+  };
+  proto.resolvePalermoOnlineNight = async function () { try { await this.refreshSpecialRoom('palermoResolveNight'); } catch (error) { this.showToast(error.message || 'Δεν ολοκληρώθηκε η νύχτα.', 'warning'); } };
+  proto.judasDefectOnline = async function () { try { const result = await this.refreshSpecialRoom('palermoJudasDefect'); this.showToast(result?.room?.myRole?.investigatorResult?.message || 'Άλλαξες ομάδα. Η προδοσία ολοκληρώθηκε.', 'success'); } catch (error) { this.showToast(error.message || 'Δεν ήταν διαθέσιμη η προδοσία.', 'warning'); } };
+  proto.sendPalermoOnlineChat = async function () {
+    const input = document.getElementById('palermo-chat-message');
+    const message = (input?.value || '').trim();
+    if (!message) return;
+    if (input) input.value = '';
+    try { await this.refreshSpecialRoom('palermoChat', { message }); }
+    catch (error) { if (input) input.value = message; this.showToast(error.message || 'Δεν στάλθηκε το μήνυμα.', 'warning'); }
+  };
+  proto.submitPalermoOnlineVote = async function (targetUid) { try { await this.refreshSpecialRoom('palermoVote', { targetUid }); this.showToast('Η ψήφος καταχωρίστηκε μυστικά.', 'success'); } catch (error) { this.showToast(error.message || 'Δεν καταχωρίστηκε η ψήφος.', 'warning'); } };
+  proto.resolvePalermoOnlineVote = async function () { try { await this.refreshSpecialRoom('palermoResolveVote'); } catch (error) { this.showToast(error.message || 'Δεν ολοκληρώθηκε η ψηφοφορία.', 'warning'); } };
+
+  // Keep the new views compatible with the existing navigation and unload handling.
+  const originalConfirmGoHome = proto.confirmGoHome;
+  proto.confirmGoHome = function () {
+    if (['mystery', 'palermo'].includes(this.currentView)) {
+      this.exitSpecialMode();
+      return;
+    }
+    return originalConfirmGoHome?.call(this);
+  };
+})();

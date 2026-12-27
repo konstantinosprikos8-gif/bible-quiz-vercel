@@ -84,13 +84,13 @@ vm.runInNewContext(gameplay, { window: gameplayWindow, document: { getElementByI
 const getTotal = gameplayWindow.BibleQuizApp.prototype.getResultQuestionTotal;
 assert.equal(getTotal.call({
   mode: 'solo', activeQuestions: Array(10).fill({}), soloAudioBreakUsed: true,
-  resultAnswerLogs: { solo: Array(15).fill({}) }
-}, { id: 'solo' }), 15, 'Solo result total must count logged regular and audio answers.');
+  resultAnswerLogs: { solo: Array(11).fill({}) }
+}, { id: 'solo' }), 11, 'Solo result total must count logged regular and audio answers.');
 assert.equal(getTotal.call({
   mode: 'online', activeQuestions: Array(10).fill({}), online: { audioBreakUsed: true }, resultAnswerLogs: {}
-}, { id: 'remote', totalAnswered: 15 }), 15, 'Online result total must use the authoritative server count.');
+}, { id: 'remote', totalAnswered: 11 }), 11, 'Online result total must use the authoritative server count.');
 assert.equal(getTotal.call({
   mode: 'local', activeQuestions: Array(10).fill({}), localAudioBreakUsed: true, resultAnswerLogs: {}
-}, { id: 'local-player' }), 15, 'Fallback result total must include the five-question audio mini-round.');
+}, { id: 'local-player' }), 11, 'Fallback result total must include the one-question audio mini-round.');
 
 console.log('Audio scoring checks passed: +50 in solo, local and online mini-rounds, correct server payload, standalone +10, and accurate final totals.');
