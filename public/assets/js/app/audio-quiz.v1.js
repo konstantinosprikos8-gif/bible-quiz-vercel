@@ -4,7 +4,9 @@
     if (!window.BibleQuizApp) throw new Error('BibleQuizApp core must load before the audio-round module.');
 
     const QUESTION_TIME_SECONDS = 25;
-    const AUDIO_ASSET_VERSION = '1.8.0';
+    const AUDIO_ASSET_VERSION = '1.8.1';
+    const AUDIO_BREAK_CORRECT_POINTS = 50;
+    const STANDALONE_AUDIO_CORRECT_POINTS = 10;
 
     function shuffled(items) {
         const result = items.slice();
@@ -867,7 +869,7 @@
                 const player = this.getCurrentActivePlayer();
                 if (player) {
                     if (state.lastAnswerCorrect) {
-                        pointsEarned = 10;
+                        pointsEarned = state.midGameBreak ? AUDIO_BREAK_CORRECT_POINTS : STANDALONE_AUDIO_CORRECT_POINTS;
                         player.score = (Number(player.score) || 0) + pointsEarned;
                         player.correct = (Number(player.correct) || 0) + 1;
                         player.streak = (Number(player.streak) || 0) + 1;
@@ -885,7 +887,7 @@
                 const player = this.localPlayers?.[state.localTurnPlayerIdx];
                 if (player) {
                     if (state.lastAnswerCorrect) {
-                        pointsEarned = 10;
+                        pointsEarned = state.midGameBreak ? AUDIO_BREAK_CORRECT_POINTS : STANDALONE_AUDIO_CORRECT_POINTS;
                         player.score = (Number(player.score) || 0) + pointsEarned;
                         player.correct = (Number(player.correct) || 0) + 1;
                         player.streak = (Number(player.streak) || 0) + 1;
@@ -907,8 +909,8 @@
                 }
             } else if (state.lastAnswerCorrect) {
                 state.correctCount += 1;
-                state.score += 10;
-                pointsEarned = 10;
+                pointsEarned = state.midGameBreak ? AUDIO_BREAK_CORRECT_POINTS : STANDALONE_AUDIO_CORRECT_POINTS;
+                state.score += pointsEarned;
             }
             if (state.midGameBreak && !state.online && this.mode === 'solo') {
                 if (!this.resultAnswerLogs || typeof this.resultAnswerLogs !== 'object') this.resultAnswerLogs = {};

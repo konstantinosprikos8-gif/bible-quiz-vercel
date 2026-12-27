@@ -145,6 +145,7 @@ function parseJsonFromModel(text) {
 async function callNvidia(messages, maxTokens = 900) {
   const apiKey = String(process.env.NVIDIA_API_KEY || '').trim();
   if (!apiKey) throw httpError(503, 'Δεν έχει ρυθμιστεί το NVIDIA_API_KEY στο περιβάλλον Preview του Vercel.');
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let upstream;
@@ -157,26 +158,95 @@ async function callNvidia(messages, maxTokens = 900) {
         'Content-Type': 'application/json',
         Accept: 'application/json'
       },
-      body: JSON.stringify({ model: configuredModel(), messages, temperature: 0.35, max_tokens: maxTokens, stream: false }),
+      body: JSON.stringify({
+        model: configuredModel(),
+        messages,
+        temperature: 0.35,
+        max_tokens: maxTokens,
+        // Nemotron 3.5 enables reasoning by default. In this application we need
+        // the final Greek answer (often strict JSON), not a reasoning trace that
+        // can consume the whole small response budget.
+        chat_template_kwargs: { enable_thinking: false },
+        stream: false
+      }),
       signal: controller.signal
     });
-    // Keep the timeout active while the response body is being read as well.
     payload = await upstream.json().catch(() => ({}));
+
+    // NVIDIA hosted inference can acknowledge a request with HTTP 202 while
+    // generation is still running. In that case the response body contains a
+    // requestId and the final chat-completion payload must be polled separately.
+    if (upstream.status === 202) {
+      const requestId = cleanText(
+        payload?.requestId || payload?.request_id || payload?.id ||
+        upstream.headers?.get?.('nvidia-request-id') || upstream.headers?.get?.('request-id') || upstream.headers?.get?.('x-request-id'),
+        36
+      );
+      if (!requestId) {
+        throw httpError(502, 'Η NVIDIA ξεκίνησε την επεξεργασία αλλά δεν επέστρεψε αναγνωριστικό αιτήματος. Δοκίμασε ξανά.');
+      }
+
+      const statusUrl = `https://integrate.api.nvidia.com/v1/status/${encodeURIComponent(requestId)}`;
+      const deadline = Date.now() + REQUEST_TIMEOUT_MS;
+      let pollCount = 0;
+      while (Date.now() < deadline) {
+        // Short polling interval keeps the whole operation within the Vercel
+        // function timeout while avoiding a tight request loop.
+        await new Promise(resolve => setTimeout(resolve, Math.min(800, Math.max(100, deadline - Date.now()))));
+        if (controller.signal.aborted) throw new DOMException('NVIDIA request timed out', 'AbortError');
+
+        const pollResponse = await fetch(statusUrl, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            Accept: 'application/json'
+          },
+          signal: controller.signal
+        });
+        const pollPayload = await pollResponse.json().catch(() => ({}));
+        pollCount += 1;
+        upstream = pollResponse;
+        payload = pollPayload;
+
+        if (pollResponse.status === 202) continue;
+        break;
+      }
+
+      if (upstream?.status === 202) {
+        throw httpError(504, 'Η NVIDIA χρειάστηκε περισσότερο χρόνο για να δημιουργήσει την απάντηση. Δοκίμασε ξανά σε λίγο.');
+      }
+      if (pollCount === 0) {
+        throw httpError(504, 'Δεν ολοκληρώθηκε εγκαίρως η δημιουργία απάντησης από την NVIDIA. Δοκίμασε ξανά.');
+      }
+    }
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
+    if (error?.statusCode) throw error;
     console.error('NVIDIA AI network error:', error?.message || 'Unknown network error');
     throw httpError(502, 'Δεν ήταν δυνατή η σύνδεση με την υπηρεσία AI της NVIDIA. Έλεγξε τη σύνδεση ή δοκίμασε ξανά σε λίγο.');
   } finally {
     clearTimeout(timeoutId);
   }
-  if (!upstream.ok) {
-    console.error('NVIDIA AI upstream error:', upstream.status, payload?.error?.message || payload?.detail || 'No details');
-    if (upstream.status === 401 || upstream.status === 403) throw httpError(502, 'Η NVIDIA δεν αποδέχτηκε το κλειδί ή δεν επιτρέπει αυτή την κλήση. Έλεγξε το API key και την πρόσβαση στο επιλεγμένο μοντέλο από το NVIDIA Build.');
-    if (upstream.status === 429) throw httpError(503, 'Η NVIDIA έθεσε προσωρινό όριο στα αιτήματα. Δοκίμασε ξανά αργότερα.');
-    throw httpError(502, `Η υπηρεσία AI της NVIDIA επέστρεψε σφάλμα (${upstream.status}). Δοκίμασε ξανά σε λίγο.`);
+
+  if (!upstream?.ok) {
+    console.error('NVIDIA AI upstream error:', upstream?.status, payload?.error?.message || payload?.detail || 'No details');
+    if (upstream?.status === 401 || upstream?.status === 403) throw httpError(502, 'Η NVIDIA δεν αποδέχτηκε το κλειδί ή δεν επιτρέπει αυτή την κλήση. Έλεγξε το API key και την πρόσβαση στο επιλεγμένο μοντέλο από το NVIDIA Build.');
+    if (upstream?.status === 429) throw httpError(503, 'Η NVIDIA έθεσε προσωρινό όριο στα αιτήματα. Δοκίμασε ξανά αργότερα.');
+    throw httpError(502, `Η υπηρεσία AI της NVIDIA επέστρεψε σφάλμα (${upstream?.status || 'άγνωστο'}). Δοκίμασε ξανά σε λίγο.`);
   }
-  const text = payload?.choices?.[0]?.message?.content;
-  if (typeof text !== 'string' || !text.trim()) throw httpError(502, 'Η NVIDIA επέστρεψε κενή απάντηση. Δοκίμασε ξανά.');
+
+  const choice = payload?.choices?.[0];
+  const content = choice?.message?.content;
+  const text = typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map(part => typeof part === 'string' ? part : String(part?.text || '')).filter(Boolean).join('\n')
+      : (typeof choice?.text === 'string' ? choice.text : '');
+  if (!text.trim()) {
+    const finishReason = cleanText(choice?.finish_reason || 'unknown', 40);
+    console.error('NVIDIA AI returned no final content:', { finishReason, model: configuredModel(), requestId: cleanText(payload?.id || payload?.requestId, 100) });
+    throw httpError(502, 'Η NVIDIA δεν επέστρεψε τελικό κείμενο. Η εφαρμογή ζήτησε απάντηση χωρίς reasoning· δοκίμασε ξανά και, αν συνεχιστεί, έλεγξε την πρόσβαση του μοντέλου στο NVIDIA Build.');
+  }
   return text.trim();
 }
 
@@ -227,7 +297,7 @@ async function generateGameFeedback(body) {
   const modelText = await callNvidia([
     { role: 'system', content: FEEDBACK_PROMPT },
     { role: 'user', content: JSON.stringify({ players }) }
-  ], 700);
+  ], 1400);
   const parsed = parseJsonFromModel(modelText);
   const byId = new Map((Array.isArray(parsed?.feedback) ? parsed.feedback : []).map(row => [String(row?.playerId || ''), cleanText(row?.message, 220)]));
   const fallbackMessage = player => {
@@ -256,7 +326,7 @@ async function generateStudyGuidance(context) {
   const modelText = await callNvidia([
     { role: 'system', content: GUIDANCE_PROMPT },
     { role: 'user', content: JSON.stringify({ allowedReferences, stats: context.stats, topChapters: context.topChapters, recentMistakes: context.recentMistakes }) }
-  ], 850);
+  ], 1400);
   const parsed = parseJsonFromModel(modelText);
   if (Array.isArray(parsed?.recommendations)) {
     const valid = parsed.recommendations.slice(0, 3).filter(item => allowedReferences.includes(cleanText(item?.reference, 90)));

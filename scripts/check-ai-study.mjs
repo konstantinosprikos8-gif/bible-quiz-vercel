@@ -29,7 +29,7 @@ assert.ok(server.includes('function healthResponse()') && server.includes('nvidi
 
 assert.ok(server.includes('function hasValidFirebaseAdminShape()') && server.includes('account.project_id && account.client_email && account.private_key'), 'The AI health check must verify the Firebase Admin secret JSON shape without exposing it.');
 assert.ok(server.includes('The variable FIREBASE_SERVICE_ACCOUNT') || server.includes('FIREBASE_SERVICE_ACCOUNT λείπει ή δεν έχει έγκυρη μορφή JSON'), 'The AI route must give a clear configuration error when Firebase Admin credentials are absent or malformed.');
-assert.ok(server.includes('Keep the timeout active while the response body is being read as well.'), 'The NVIDIA timeout must cover reading the response body.');
+assert.ok(server.includes('clearTimeout(timeoutId);') && server.includes('await upstream.json()') && server.includes('await pollResponse.json()'), 'The NVIDIA timeout must remain active while both the initial and polled response bodies are read.');
 assert.ok(html.includes('Για τα προσωπικά σχόλια AI αποστέλλονται στη NVIDIA'), 'The result screen must disclose the data used for per-player AI feedback.');
 
 assert.ok(server.includes("body.action === 'game-feedback'") && server.includes('FEEDBACK_PROMPT'), 'The backend must generate personalized end-of-game feedback.');
