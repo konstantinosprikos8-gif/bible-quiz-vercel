@@ -27,8 +27,8 @@
     <meta name="twitter:title" content="Βιβλικό Κουίζ Γνώσεων">
     <meta name="twitter:description" content="Καθημερινές βιβλικές προκλήσεις, προσωπική μελέτη και παιχνίδι με φίλους.">
     <meta name="twitter:image" content="https://bible-quiz-vercel.vercel.app/social/bible-quiz-share.v2.png">
-    <link rel="preload" href="/assets/css/app.v5.css" as="style">
-    <link rel="stylesheet" href="/assets/css/app.v5.css">
+    <link rel="preload" href="/assets/css/app.v5.css?v=2.0.2" as="style">
+    <link rel="stylesheet" href="/assets/css/app.v5.css?v=2.0.2">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -271,7 +271,10 @@
                 </button>
 
                 <!-- Νέος τρόπος: Μάχη Επιβίωσης -->
-                <button type="button" onclick="app.startSurvivalMode()" class="survival-start-cta game-mode-card survival-mode-card group text-left rounded-3xl p-6 shadow-md border-2 transition-all active:scale-[0.99] flex flex-col justify-between gap-5 relative overflow-hidden"><span aria-hidden="true">⚡</span><span>ΞΕΚΙΝΑ ΤΗ ΜΑΧΗ!</span></button>
+                <button type="button" aria-label="Μάχη Επιβίωσης — παίξε με τρεις ζωές και χρονόμετρο" onclick="app.startSurvivalMode()" class="game-mode-card survival-mode-card group text-left rounded-3xl p-6 shadow-md border-2 transition-all active:scale-[0.99] flex flex-col justify-between gap-5 relative overflow-hidden">
+                    <div class="relative z-10 space-y-3"><div class="survival-mode-icon" aria-hidden="true">⚡</div><div><h3 class="text-xl font-black text-white">Μάχη Επιβίωσης</h3><p class="text-sm text-violet-50 mt-1.5 leading-relaxed">Έχεις 3 ζωές και 12 δευτερόλεπτα σε κάθε ερώτηση. Απάντησε σωστά, χτίσε σερί και άντεξε όσο περισσότερο μπορείς. Κάθε λάθος σου κοστίζει μία ζωή!</p></div></div>
+                    <span class="survival-mode-cta relative z-10">⚔️ Παίξε τη Μάχη Επιβίωσης →</span>
+                </button>
 
                 <!-- Νέο Mode: Μυστική Ταυτότητα -->
                 <button type="button" onclick="app.openMysteryMode()" class="game-mode-card mystery-mode-card group text-left rounded-3xl p-6 shadow-md border-2 transition-all active:scale-[0.99] flex flex-col justify-between gap-5 relative overflow-hidden">
@@ -279,7 +282,7 @@
                     <div class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full bg-amber-200/20 border border-amber-100/40 text-amber-100 text-[10px] font-extrabold uppercase tracking-wide">🕵️ ΝΕΟ MODE</div>
                     <div class="relative z-10 space-y-3">
                         <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">🔎</div>
-                        <div><h3 class="text-lg font-extrabold text-white">Μυστική Ταυτότητα</h3><p class="text-xs sm:text-sm text-amber-50/90 mt-1.5 leading-relaxed">Τρία στοιχεία, ένα βιβλικό πρόσωπο. Βρες το γρήγορα και κέρδισε περισσότερους πόντους!</p></div>
+                        <div><h3 class="text-lg font-extrabold text-white">Μυστική Ταυτότητα</h3><p class="text-xs sm:text-sm text-amber-50/90 mt-1.5 leading-relaxed">Τρία στοιχεία, ένα βιβλικό πρόσωπο. Βρες το με την πρώτη προσπάθεια για 100 πόντους ή περίμενε στοιχεία για περισσότερη βοήθεια!</p></div>
                     </div>
                     <div class="relative z-10 w-full py-3 px-4 rounded-2xl bg-amber-300 text-amber-950 font-black text-sm text-center">ΛΥΣΕ ΤΟ ΜΥΣΤΗΡΙΟ →</div>
                 </button>
@@ -290,9 +293,9 @@
                     <div class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full bg-violet-200/20 border border-violet-100/40 text-violet-50 text-[10px] font-extrabold uppercase tracking-wide">🎭 ΣΤΡΑΤΗΓΙΚΗ</div>
                     <div class="relative z-10 space-y-3">
                         <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">🎭</div>
-                        <div><h3 class="text-lg font-extrabold text-white">Βιβλικό Παλέρμο</h3><p class="text-xs sm:text-sm text-violet-50/90 mt-1.5 leading-relaxed">Μυστικοί ρόλοι, συμμαχίες, προδοσίες και ψηφοφορίες. Ποιος λέει την αλήθεια;</p></div>
+                        <div><h3 class="text-lg font-extrabold text-white">Βιβλικό Παλέρμο</h3><p class="text-xs sm:text-sm text-violet-50/90 mt-1.5 leading-relaxed">6–16 παίκτες. Πάρε μυστικό βιβλικό ρόλο, δράσε τη νύχτα, συζήτησε την ημέρα και ψήφισε. Ανακάλυψε τους δολοφόνους και πρόσεχε τις προδοσίες!</p></div>
                     </div>
-                    <div class="relative z-10 w-full py-3 px-4 rounded-2xl bg-white text-violet-950 font-black text-sm text-center">ΜΠΕΣ ΣΤΗΝ ΙΣΤΟΡΙΑ →</div>
+                    <span class="relative z-10 palermo-mode-cta">🎭 Παίξε Βιβλικό Παλέρμο →</span>
                 </button>
 
             </div>
@@ -887,7 +890,7 @@
         <!-- Ειδικά παιχνίδια: Βιβλικό Παλέρμο -->
         <section id="view-palermo" class="hidden space-y-5 animate-enter">
             <div class="special-view-header palermo-header rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden">
-                <div class="relative z-10 flex flex-wrap items-start justify-between gap-4"><div><div class="text-xs uppercase tracking-[.22em] text-amber-100 font-extrabold">ΚΟΙΝΩΝΙΚΗ ΣΤΡΑΤΗΓΙΚΗ</div><h2 class="text-3xl sm:text-4xl font-black mt-2">🎭 Βιβλικό Παλέρμο</h2><p class="text-sm sm:text-base text-white/85 mt-2 max-w-2xl">Κρυφοί ρόλοι, έρευνες, προστασία, συζήτηση και ψηφοφορία. Κάθε παίκτης έχει τη δική του μυστική αποστολή.</p></div><button type="button" onclick="app.exitSpecialMode()" class="rounded-xl bg-white/15 hover:bg-white/25 px-4 py-2 text-sm font-bold">← Αρχική</button></div>
+                <div class="relative z-10 flex flex-wrap items-start justify-between gap-4"><div><div class="text-xs uppercase tracking-[.22em] text-amber-100 font-extrabold">ΚΟΙΝΩΝΙΚΗ ΣΤΡΑΤΗΓΙΚΗ</div><h2 class="text-3xl sm:text-4xl font-black mt-2">🎭 Βιβλικό Παλέρμο</h2><p class="text-sm sm:text-base text-white/85 mt-2 max-w-2xl">Μυστικοί ρόλοι, νυχτερινές ενέργειες, συζήτηση και ψηφοφορία. Ο Παύλος γνωρίζει τον Κάιν από την αρχή — ποιος θα τον εντοπίσει;</p></div><button type="button" onclick="app.exitSpecialMode()" class="rounded-xl bg-white/15 hover:bg-white/25 px-4 py-2 text-sm font-bold">← Αρχική</button></div>
             </div>
             <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950"><strong>Σημείωση:</strong> Οι χαρακτήρες και οι ειδικές ικανότητες αποτελούν δημιουργικούς κανόνες του παιχνιδιού, εμπνευσμένους από τις αναφερόμενες βιβλικές αφηγήσεις· δεν παρουσιάζονται ως κυριολεκτικές βιβλικές ιδιότητες.</div>
             <div id="palermo-root" class="special-mode-root"></div>
@@ -1092,8 +1095,8 @@
     <script src="/assets/js/app/audio-quiz-data.v1.js" defer></script>
     <script src="/assets/js/app/audio-quiz.v1.js?v=2.0.1" defer></script>
     <script src="/assets/js/app/telemetry.v1.js?v=2.0.1" defer></script>
-    <script src="/assets/js/app/special-mode-data.v1.js?v=2.0.1" defer></script>
-    <script src="/assets/js/app/special-modes.v1.js?v=2.0.1" defer></script>
+    <script src="/assets/js/app/special-mode-data.v1.js?v=2.0.2" defer></script>
+    <script src="/assets/js/app/special-modes.v1.js?v=2.0.2" defer></script>
     <script src="/assets/js/app/bootstrap.v2.js" defer></script>
 
     <!-- PWA ενεργοποιείται μετά την εκκίνηση της εφαρμογής -->

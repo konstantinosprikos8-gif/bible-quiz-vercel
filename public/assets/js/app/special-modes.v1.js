@@ -8,12 +8,12 @@
   const ROLE_IMAGES = Object.fromEntries(Object.entries(ROLE_INFO).map(([id, role]) => [id, role.image]));
   const SPECIAL_ROLE_OPTIONS = [
     ['luke', 'Λουκάς — Γιατρός'],
-    ['paul', 'Παύλος — Ερευνητής'],
+    ['paul', 'Παύλος — Αστυνομικός'],
     ['delilah', 'Δαλιδά — Ρουφιάνα'],
     ['judas', 'Ιούδας — Προδότης'],
-    ['aquila', 'Ακύλας & Πρίσκιλλα'],
-    ['david', 'Δαβίδ & Ιωνάθαν'],
-    ['jezebel', 'Ιεζάβελ — Παραπλανήτρια']
+    ['aquila', 'Ακύλας & Πρίσκιλλα — Ερωτευμένοι'],
+    ['david', 'Δαβίδ & Ιωνάθαν — Φίλοι'],
+    ['jezebel', 'Ιεζάβελ — Τρέλα']
   ];
   const html = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const attr = value => html(value).replace(/`/g, '&#96;');
@@ -33,7 +33,7 @@
   const roleCard = (role, extra = '') => `
     <article class="special-role-card">
       <img class="special-role-image" src="${attr(role.image || roleImage(role.roleId))}" alt="${attr(role.title || 'Κάρτα ρόλου')}" loading="lazy" onerror="this.src='/images/roles/disciples.webp'">
-      <div class="min-w-0 flex-1"><div class="special-role-title">${html(role.title || 'Μαθητής του Ιησού')}</div><p class="text-sm text-slate-600 mt-1">${html(role.description || '')}</p>${role.reference ? `<div class="text-xs font-bold text-indigo-700 mt-2">📖 ${html(role.reference)}</div>` : ''}${extra}</div>
+      <div class="min-w-0 flex-1"><div class="special-role-title">${html(role.title || 'Μαθητές του Ιησού')}</div><p class="text-sm text-slate-600 mt-1">${html(role.description || '')}</p>${role.reference ? `<div class="text-xs font-bold text-indigo-700 mt-2">📖 ${html(role.reference)}</div>` : ''}${extra}</div>
     </article>`;
 
   proto.openMysteryMode = function () {
@@ -45,7 +45,7 @@
 
   proto.openPalermoMode = function () {
     this.stopSpecialPolling?.();
-    this.specialGame = { gameType: 'palermo', tab: 'local', mode: 'local', room: null, isHost: false, pollTimer: null, pollingBusy: false, selectedRoles: ['luke', 'paul', 'delilah', 'judas'] };
+    this.specialGame = { gameType: 'palermo', tab: 'local', mode: 'local', room: null, isHost: false, pollTimer: null, pollingBusy: false, selectedRoles: ['luke', 'paul'] };
     this.showView('palermo');
     this.renderPalermoSetup();
   };
@@ -369,13 +369,15 @@
     const root = document.getElementById('palermo-root');
     const state = this.specialGame;
     if (!root || !state) return;
-    const selected = state.selectedRoles || ['luke', 'paul', 'delilah', 'judas'];
+    const selected = state.selectedRoles || ['luke', 'paul'];
     root.innerHTML = `${this.renderSpecialModeTabs(state.tab)}${state.tab === 'local' ? `
       <div class="special-panel space-y-4"><div><h3 class="text-lg font-black text-slate-900">📱 Παίξτε από μία συσκευή</h3><p class="text-sm text-slate-500 mt-1">Η συσκευή περνά από παίκτη σε παίκτη για να δει ο καθένας κρυφά τον ρόλο του. Χρειάζονται 6–16 παίκτες.</p></div>
       <label class="block text-sm font-bold text-slate-700">Ονόματα παικτών<textarea id="palermo-local-players" class="special-input mt-1 min-h-36" placeholder="Παίκτης 1&#10;Παίκτης 2&#10;...">Παίκτης 1\nΠαίκτης 2\nΠαίκτης 3\nΠαίκτης 4\nΠαίκτης 5\nΠαίκτης 6\nΠαίκτης 7\nΠαίκτης 8</textarea></label>
-      <div class="special-role-config"><div class="font-black text-slate-900">⚖️ Επίλεξε τους ειδικούς ρόλους</div><p class="text-xs text-slate-500">Οι δύο δολοφόνοι (Κάιν και Αχαάβ) συμμετέχουν πάντα. Οι υπόλοιπες θέσεις συμπληρώνονται με Μαθητές του Ιησού.</p>
-      <div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id, label]) => `<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id) ? 'checked' : ''}><span>${html(label)}</span></label>`).join('')}</div></div>
-      <div class="flex flex-wrap gap-2"><button type="button" onclick="app.startPalermoLocal()" class="special-primary-button">🎭 Μοίρασε μυστικούς ρόλους</button><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button">📖 Οδηγίες παιχνιδιού</button></div></div>` : this.renderSpecialOnlineConnect('palermo', 'palermo')}`;
+      <div class="special-role-config"><div class="font-black text-slate-900">⚖️ Επίλεξε τους ειδικούς ρόλους</div><p class="text-xs text-slate-600 mt-1">Οι Κάιν και Αχαάβ συμμετέχουν πάντα. Επίλεξε ποιους επιπλέον χαρακτήρες θέλεις. Οι υπόλοιπες θέσεις συμπληρώνονται αυτόματα από τους Μαθητές του Ιησού.</p>
+      <div class="special-disciple-info mt-3"><img src="/images/roles/disciples.webp" alt="Μαθητές του Ιησού" loading="lazy"><div><strong>📖 Μαθητές του Ιησού — βασικός ρόλος</strong><p>Οι παίκτες που δεν λαμβάνουν ειδικό ρόλο γίνονται Μαθητές του Ιησού. Δεν έχουν ειδική ικανότητα· συζητούν, παρατηρούν και ψηφίζουν για να εντοπίσουν τους δολοφόνους.</p><span>Πάντα διαθέσιμοι · συμπληρώνουν τις ελεύθερες θέσεις</span></div></div>
+      <div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id, label]) => `<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id) ? 'checked' : ''}><span><strong>${html(label)}</strong><small>${html(ROLE_INFO[id]?.shortDescription || ROLE_INFO[id]?.description || '')}</small></span></label>`).join('')}</div>
+      <button type="button" onclick="app.showPalermoRules()" class="special-secondary-button w-full mt-3">📖 Δες αναλυτικές οδηγίες για όλους τους ρόλους</button></div>
+      <div class="flex flex-wrap gap-2"><button type="button" onclick="app.startPalermoLocal()" class="special-primary-button">🎭 Μοίρασε μυστικούς ρόλους</button><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button">📖 Πώς παίζεται;</button></div></div>` : this.renderSpecialOnlineConnect('palermo', 'palermo')}`;
   };
 
   proto.readSelectedPalermoRoles = function () {
@@ -415,6 +417,8 @@
       const actor = players.find(player => player.roleId === killer);
       if (actor && byRole[other]) actor.knownKillers = [byRole[other]];
     }
+    const paul = players.find(player => player.roleId === 'paul');
+    if (paul && byRole.cain) paul.knownKillers = [byRole.cain];
     const delilah = players.find(player => player.roleId === 'delilah');
     if (delilah) delilah.knownKillers = [byRole.cain, byRole.ahab].filter(Boolean);
     for (const [a, b] of [['aquila', 'priscilla']]) {
@@ -450,7 +454,21 @@
     if (this.specialGame?.tab === 'local') this.specialGame.selectedRoles = this.readSelectedPalermoRoles();
     const root = document.getElementById('palermo-root');
     if (!root) return;
-    root.innerHTML = `<div class="special-panel space-y-4"><h3 class="text-2xl font-black">📖 Πώς παίζεται το Βιβλικό Παλέρμο</h3><ol class="list-decimal pl-5 space-y-2 text-sm text-slate-700"><li>Κάθε παίκτης βλέπει κρυφά τον ρόλο του.</li><li>Τη νύχτα οι δολοφόνοι επιλέγουν κοινό στόχο. Ο Λουκάς προστατεύει και ο Παύλος ερευνά.</li><li>Την ημέρα όλοι συζητούν. Ο Ιούδας μπορεί μία φορά να αλλάξει κρυφά ομάδα.</li><li>Οι ζωντανοί παίκτες ψηφίζουν μυστικά. Σε ισοψηφία δεν αποχωρεί κανείς.</li><li>Οι καλοί κερδίζουν όταν απομακρυνθούν όλοι οι κακοί. Οι κακοί κερδίζουν όταν φτάσουν αριθμητικά τους καλούς. Η Ιεζάβελ έχει ατομική νίκη αν απομακρυνθεί με ψηφοφορία.</li></ol><p class="text-xs text-amber-900 bg-amber-50 rounded-xl p-3">Οι βιβλικές αναφορές τεκμηριώνουν το ιστορικό πρόσωπο. Οι ειδικές ικανότητες είναι κανόνες του παιχνιδιού.</p><button type="button" onclick="app.renderPalermoSetup()" class="special-primary-button">Επιστροφή στις ρυθμίσεις</button></div>`;
+    const order = ['disciple','luke','paul','cain','ahab','delilah','judas','aquila','priscilla','david','jonathan','jezebel'];
+    const groups = [
+      { title: '📖 Ομάδα καλών', ids: ['disciple','luke','paul','aquila','priscilla','david','jonathan','judas'] },
+      { title: '🎭 Ομάδα κακών', ids: ['cain','ahab','delilah'] },
+      { title: '⭐ Ανεξάρτητος ρόλος', ids: ['jezebel'] }
+    ];
+    const cards = groups.map(group => `<section class="space-y-3"><h4 class="text-lg font-black text-slate-900">${group.title}</h4><div class="grid md:grid-cols-2 gap-3">${group.ids.map(id => {
+      const role = ROLE_INFO[id];
+      if (!role) return '';
+      const instructions = role.instructions || role.description || '';
+      const win = role.winCondition || 'Κερδίζεις σύμφωνα με τον στόχο της ομάδας σου.';
+      const known = role.knowsAtStart ? `<p class="mt-2 text-xs font-bold text-indigo-800">Γνωρίζεις από την αρχή: ${html(role.knowsAtStart)}.</p>` : '';
+      return `<article class="special-role-guide-card">${roleCard({ ...role, roleId: id }, '')}<div class="special-role-guide-details"><div><strong>Τι κάνεις;</strong><p>${html(instructions)}</p></div>${known}<div><strong>Πώς κερδίζεις;</strong><p>${html(win)}</p></div><div class="special-role-reference-note">📖 Βιβλική αναφορά: ${html(role.reference || '—')}<br><span>Η αναφορά αφορά το βιβλικό πρόσωπο. Η ειδική ικανότητα είναι κανόνας του παιχνιδιού.</span></div></div></article>`;
+    }).join('')}</div></section>`).join('');
+    root.innerHTML = `<div class="special-panel space-y-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-2xl font-black">📖 Οδηγός ρόλων — Βιβλικό Παλέρμο</h3><p class="text-sm text-slate-600 mt-1">Δες ποια ομάδα έχει κάθε χαρακτήρας, τι γνωρίζει, πότε ενεργεί και ποιος είναι ο στόχος του.</p></div><button type="button" onclick="app.renderPalermoSetup()" class="special-secondary-button">← Επιστροφή στις ρυθμίσεις</button></div><div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950"><strong>Βασικοί κανόνες:</strong> Την ημέρα γίνεται συζήτηση και ψηφοφορία. Τη νύχτα εκτελούνται οι μυστικές ενέργειες. Οι δολοφόνοι πρέπει να συμφωνήσουν στον ίδιο στόχο. Ο Γιατρός μπορεί να προστατεύσει οποιονδήποτε ζωντανό παίκτη, ακόμη και τον εαυτό του.</div>${cards}<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">Οι περιγραφές των ρόλων ακολουθούν τους βασικούς μηχανισμούς του Παλέρμο. Οι βιβλικές παραπομπές εξηγούν το πρόσωπο που εμπνέει τον ρόλο· οι ικανότητες και οι συνθήκες νίκης είναι κανόνες της διασκευής του παιχνιδιού.</div><button type="button" onclick="app.renderPalermoSetup()" class="special-primary-button">Επιστροφή στην επιλογή ρόλων</button></div>`;
   };
 
   proto.localPalermoRole = function (player) {
@@ -458,7 +476,7 @@
     const known = (player.knownKillers || []).map(id => this.specialGame.local.players.find(other => other.id === id)?.name).filter(Boolean);
     const partner = player.partnerId || player.friendId;
     const partnerName = partner ? this.specialGame.local.players.find(other => other.id === partner)?.name : '';
-    return { ...info, roleId: player.roleId, known, partnerName, partnerLabel: player.partnerId ? 'Συνδεδεμένος σύντροφος' : player.friendId ? 'Πιστός φίλος' : '', hasDefected: player.hasDefected, abilityUsed: player.abilityUsed };
+    return { ...info, roleId: player.roleId, known, partnerName, partnerLabel: player.partnerId ? 'Ερωτευμένοι' : player.friendId ? 'Πιστοί φίλοι' : '', hasDefected: player.hasDefected, abilityUsed: player.abilityUsed };
   };
 
   proto.alivePalermoLocalPlayers = function () {
@@ -468,6 +486,7 @@
   proto.checkLocalPalermoWinner = function () {
     const game = this.specialGame?.local;
     if (!game) return null;
+    if (game.independentWinners?.length) { game.winner = 'independent'; game.phase = 'finished'; return game.winner; }
     const alive = game.players.filter(player => player.alive);
     const evil = alive.filter(player => player.team === 'evil').length;
     const good = alive.filter(player => player.team === 'good').length;
@@ -487,7 +506,7 @@
       const partner = game.players.find(item => item.id === player.partnerId);
       if (partner?.alive) { partner.alive = false; removed.push({ id: partner.id, name: partner.name, cause: 'αποχώρηση συντρόφου' }); }
     }
-    if (player.roleId === 'jezebel' && cause === 'ψηφοφορία') game.independentWinners.push(player.id);
+    if (player.roleId === 'jezebel' && cause === 'ψηφοφορία') { game.independentWinners.push(player.id); game.winner = 'independent'; game.phase = 'finished'; }
     game.eliminated.push(...removed);
     return removed;
   };
@@ -502,10 +521,8 @@
     const living = game.players.filter(player => player.alive);
     const killers = living.filter(player => ['cain', 'ahab'].includes(player.roleId));
     const doctor = living.find(player => player.roleId === 'luke');
-    const investigator = living.find(player => player.roleId === 'paul');
     killers.forEach(killer => game.nightSteps.push({ kind: 'kill', actorId: killer.id, title: `${ROLE_INFO[killer.roleId]?.title || 'Δολοφόνος'} — μυστική επιλογή` }));
     if (doctor) game.nightSteps.push({ kind: 'protect', actorId: doctor.id, title: 'Λουκάς — προστασία' });
-    if (investigator) game.nightSteps.push({ kind: 'investigate', actorId: investigator.id, title: 'Παύλος — έρευνα' });
     game.nightStepIndex = 0;
     if (!game.nightSteps.length) this.resolveLocalPalermoNight();
     else this.renderPalermoLocal();
@@ -541,14 +558,14 @@
       const player = game.players[game.revealIndex];
       if (!player) { this.beginLocalPalermoNight(); return; }
       const role = this.localPalermoRole(player);
-      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΜΟΙΡΑΣΜΑ ΡΟΛΩΝ</div><h3 class="text-2xl font-black mt-1">Πάσαρε τη συσκευή</h3></div><div class="special-round-badge">${game.revealIndex + 1}/${game.players.length}</div></div><div class="special-panel text-center space-y-4"><div class="text-xs font-black uppercase text-indigo-700">Επόμενος παίκτης</div><div class="text-3xl font-black">${html(player.name)}</div>${game.roleShown ? `${roleCard({ ...role, image: role.image })}<div class="rounded-xl bg-amber-50 p-3 text-left text-sm text-amber-950"><strong>Η μυστική σου αποστολή</strong><p class="mt-1">${html(role.instructions || role.description)}</p>${role.known?.length ? `<p class="mt-2 font-bold">Γνωρίζεις: ${role.known.map(html).join(', ')}</p>` : ''}${role.partnerName ? `<p class="mt-2 font-bold">${html(role.partnerLabel || 'Γνωρίζεις')}: ${html(role.partnerName)}</p>` : ''}</div><button type="button" onclick="app.hideLocalPalermoRole()" class="special-primary-button w-full">Απόκρυψε τον ρόλο &amp; επόμενος →</button>` : `<p class="text-sm text-slate-500">Μόνο ο ${html(player.name)} πρέπει να κοιτάξει την οθόνη.</p><button type="button" onclick="app.revealLocalPalermoRole()" class="special-primary-button w-full">👁️ Δες τον μυστικό ρόλο</button>`}</div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΜΟΙΡΑΣΜΑ ΡΟΛΩΝ</div><h3 class="text-2xl font-black mt-1">Πάσαρε τη συσκευή</h3></div><div class="special-round-badge">${game.revealIndex + 1}/${game.players.length}</div></div><div class="special-panel text-center space-y-4"><div class="text-xs font-black uppercase text-indigo-700">Επόμενος παίκτης</div><div class="text-3xl font-black">${html(player.name)}</div>${game.roleShown ? `${roleCard({ ...role, image: role.image })}<div class="rounded-xl bg-amber-50 p-3 text-left text-sm text-amber-950"><strong>Η μυστική σου αποστολή</strong><p class="mt-1">${html(role.instructions || role.description)}</p><p class="mt-2 text-xs font-bold">Στόχος: ${html(role.winCondition || 'Βοήθησε την ομάδα σου να κερδίσει.')}</p>${role.known?.length ? `<p class="mt-2 font-bold">Γνωρίζεις: ${role.known.map(html).join(', ')}</p>` : ''}${role.partnerName ? `<p class="mt-2 font-bold">${html(role.partnerLabel || 'Γνωρίζεις')}: ${html(role.partnerName)}</p>` : ''}</div><button type="button" onclick="app.hideLocalPalermoRole()" class="special-primary-button w-full">Απόκρυψε τον ρόλο &amp; επόμενος →</button>` : `<p class="text-sm text-slate-500">Μόνο ο ${html(player.name)} πρέπει να κοιτάξει την οθόνη.</p><button type="button" onclick="app.revealLocalPalermoRole()" class="special-primary-button w-full">👁️ Δες τον μυστικό ρόλο</button>`}</div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
       return;
     }
     if (game.phase === 'night') {
       const step = game.nightSteps[game.nightStepIndex];
       if (!step) { this.resolveLocalPalermoNight(); return; }
       const actor = game.players.find(player => player.id === step.actorId);
-      const targets = living.filter(player => player.id !== actor?.id && (step.kind !== 'kill' || !(actor?.knownKillers || []).includes(player.id)));
+      const targets = living.filter(player => (step.kind === 'protect' || player.id !== actor?.id) && (step.kind !== 'kill' || !(actor?.knownKillers || []).includes(player.id)));
       const instruction = step.kind === 'kill' ? 'Δώσε τη συσκευή στον συγκεκριμένο δολοφόνο. Ο Κάιν και ο Αχαάβ ψηφίζουν ξεχωριστά και η επίθεση γίνεται μόνο αν συμφωνήσουν στον ίδιο στόχο.' : step.kind === 'protect' ? 'Επίλεξε έναν παίκτη που θέλεις να προστατεύσεις από την επίθεση.' : 'Επίλεξε έναν παίκτη για να ερευνήσεις. Το αποτέλεσμα προορίζεται μόνο για τον Παύλο.';
       root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-indigo-100">ΝΥΧΤΑ ${game.day}</div><h3 class="text-2xl font-black mt-1">Μυστική ενέργεια</h3></div><div class="special-round-badge">${game.nightStepIndex + 1}/${game.nightSteps.length}</div></div><div class="special-panel space-y-3"><div class="text-xs font-black text-indigo-700">ΔΩΣΕ ΤΗ ΣΥΣΚΕΥΗ ΣΤΟΝ</div><div class="text-2xl font-black">${html(actor?.name || 'Παίκτη')}</div><div class="text-lg font-extrabold text-slate-800">${html(step.title)}</div><p class="text-sm text-slate-600">${html(instruction)}</p><div class="grid sm:grid-cols-2 gap-2">${targets.map(target => `<button type="button" onclick="app.submitLocalPalermoNightAction('${attr(step.kind)}','${attr(target.id)}')" class="special-option-button"><span>👤</span>${html(target.name)}</button>`).join('')}</div></div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
       return;
@@ -573,8 +590,8 @@
       return;
     }
     if (game.phase === 'finished') {
-      const roleSummary = game.players.map(player => ({ ...player, role: ROLE_INFO[player.roleId]?.title || 'Μαθητής' }));
-      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">${game.winner === 'evil' ? '🎭' : '🏆'}</div><h3 class="text-2xl font-black text-center">${game.winner === 'evil' ? 'Οι κακοί επικράτησαν!' : 'Οι καλοί νίκησαν!'}</h3>${game.independentWinners.length ? `<p class="text-center text-amber-800 font-bold">Η Ιεζάβελ πέτυχε επίσης την προσωπική της νίκη.</p>` : ''}<div class="space-y-2">${roleSummary.map(player => `<div class="special-score-row"><span>${html(player.name)} <span class="text-xs text-slate-500">— ${html(player.role)}</span></span><strong>${player.alive ? 'Ζωντανός' : 'Αποχώρησε'}</strong></div>`).join('')}</div><button type="button" onclick="app.openPalermoMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
+      const roleSummary = game.players.map(player => ({ ...player, role: ROLE_INFO[player.roleId]?.title || 'Μαθητές του Ιησού' }));
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">${game.winner === 'independent' ? '🎭' : game.winner === 'evil' ? '🗡️' : '🏆'}</div><h3 class="text-2xl font-black text-center">${game.winner === 'independent' ? 'Η Ιεζάβελ — Τρέλα πέτυχε τον στόχο της!' : game.winner === 'evil' ? 'Οι κακοί επικράτησαν!' : 'Οι καλοί νίκησαν!'}</h3>${game.independentWinners.length ? `<p class="text-center text-amber-800 font-bold">Η Ιεζάβελ πέτυχε επίσης την προσωπική της νίκη.</p>` : ''}<div class="space-y-2">${roleSummary.map(player => `<div class="special-score-row"><span>${html(player.name)} <span class="text-xs text-slate-500">— ${html(player.role)}</span></span><strong>${player.alive ? 'Ζωντανός' : 'Αποχώρησε'}</strong></div>`).join('')}</div><button type="button" onclick="app.openPalermoMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
       return;
     }
   };
@@ -593,7 +610,7 @@
     const game = this.specialGame?.local;
     const step = game?.nightSteps?.[game.nightStepIndex];
     if (!game || game.phase !== 'night' || !step || step.kind !== kind) return;
-    if (!game.players.some(player => player.id === targetId && player.alive && player.id !== step.actorId)) return;
+    if (!game.players.some(player => player.id === targetId && player.alive && (kind === 'protect' || player.id !== step.actorId))) return;
     if (kind === 'kill') {
       game.nightActions.killVotes ||= [];
       game.nightActions.killVotes.push(targetId);
@@ -693,8 +710,8 @@
     const me = players.find(player => player.id === state.myId);
     const game = room.palermo || {};
     if (room.status === 'lobby') {
-      const selected = state.selectedRoles || ['luke', 'paul', 'delilah', 'judas'];
-      root.innerHTML = `<div class="special-panel space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-black uppercase text-violet-700">ONLINE ΠΑΛΕΡΜΟ</div><h3 class="text-2xl font-black">Κωδικός: <span class="tracking-[.2em]">${html(room.code)}</span></h3></div><button type="button" onclick="app.copyTextFallback('${attr(room.code)}','Αντιγράφηκε ο κωδικός δωματίου.')" class="special-secondary-button">📋 Αντιγραφή κωδικού</button></div><div class="grid sm:grid-cols-2 gap-2">${players.map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.id===room.hostId?'👑 Host':'Παίκτης'}</strong></div>`).join('')}</div>${state.isHost ? `<div class="special-role-config"><div class="font-black">Επιλογή ειδικών ρόλων</div><p class="text-xs text-slate-500">Κάιν και Αχαάβ συμμετέχουν πάντα. Οι υπόλοιποι συμπληρώνονται ως Μαθητές.</p><div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id,label])=>`<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id)?'checked':''}><span>${html(label)}</span></label>`).join('')}</div><button type="button" onclick="app.startPalermoOnline()" class="special-primary-button w-full mt-3" ${players.length<6?'disabled':''}>🎭 Μοίρασε μυστικούς ρόλους</button></div>` : '<p class="text-sm text-slate-500 text-center">Περιμένεις τον host. Χρειάζονται τουλάχιστον 6 παίκτες.</p>'}<button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από το δωμάτιο</button></div>`;
+      const selected = state.selectedRoles || ['luke', 'paul'];
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-black uppercase text-violet-700">ONLINE ΠΑΛΕΡΜΟ</div><h3 class="text-2xl font-black">Κωδικός: <span class="tracking-[.2em]">${html(room.code)}</span></h3></div><button type="button" onclick="app.copyTextFallback('${attr(room.code)}','Αντιγράφηκε ο κωδικός δωματίου.')" class="special-secondary-button">📋 Αντιγραφή κωδικού</button></div><div class="grid sm:grid-cols-2 gap-2">${players.map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.id===room.hostId?'👑 Host':'Παίκτης'}</strong></div>`).join('')}</div>${state.isHost ? `<div class="special-role-config"><div class="font-black">Επιλογή ειδικών ρόλων</div><p class="text-xs text-slate-600">Κάιν και Αχαάβ συμμετέχουν πάντα. Οι υπόλοιπες θέσεις συμπληρώνονται από τους Μαθητές του Ιησού.</p><div class="special-disciple-info mt-3"><img src="/images/roles/disciples.webp" alt="Μαθητές του Ιησού"><div><strong>📖 Μαθητές του Ιησού</strong><p>Βασικός ρόλος χωρίς ειδική ικανότητα. Οι παίκτες αυτοί συζητούν, παρατηρούν και ψηφίζουν.</p></div></div><div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id,label])=>`<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id)?'checked':''}><span><strong>${html(label)}</strong><small>${html(ROLE_INFO[id]?.shortDescription || ROLE_INFO[id]?.description || '')}</small></span></label>`).join('')}</div><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button w-full mt-3">📖 Αναλυτικός οδηγός ρόλων</button><button type="button" onclick="app.startPalermoOnline()" class="special-primary-button w-full mt-3" ${players.length<6?'disabled':''}>🎭 Μοίρασε μυστικούς ρόλους</button></div>` : '<p class="text-sm text-slate-500 text-center">Περιμένεις τον host. Χρειάζονται τουλάχιστον 6 παίκτες.</p>'}<button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από το δωμάτιο</button></div>`;
       return;
     }
     const oldChatElement = document.getElementById('palermo-chat-message');
@@ -703,8 +720,8 @@
     const oldCaret = oldChatElement?.selectionStart ?? oldChatDraft.length;
     const myRole = room.myRole;
     if (room.status === 'finished' || game.phase === 'finished') {
-      const winnerText = game.winner === 'evil' ? 'Οι κακοί επικράτησαν!' : game.winner === 'good' ? 'Οι καλοί νίκησαν!' : 'Η παρτίδα ολοκληρώθηκε!';
-      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">🏆</div><h3 class="text-2xl font-black text-center">${winnerText}</h3>${(game.independentWinners||[]).length?'<p class="text-center text-amber-800 font-bold">Η Ιεζάβελ κέρδισε την προσωπική της αποστολή.</p>':''}<div class="space-y-2">${(room.finalRoles||[]).map(player=>`<div class="special-score-row"><span>${html(player.name)} <span class="text-xs text-slate-500">— ${html(player.title)} · ${player.team === 'evil' ? 'Κακοί' : player.team === 'independent' ? 'Ανεξάρτητη' : 'Καλοί'}</span></span><strong>${player.alive?'Ζωντανός':'Αποχώρησε'}</strong></div>`).join('')}</div><button type="button" onclick="app.openPalermoMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
+      const winnerText = game.winner === 'independent' ? 'Η Ιεζάβελ — Τρέλα πέτυχε τον στόχο της!' : game.winner === 'evil' ? 'Οι κακοί επικράτησαν!' : game.winner === 'good' ? 'Οι καλοί νίκησαν!' : 'Η παρτίδα ολοκληρώθηκε!';
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="text-5xl text-center">${game.winner === 'independent' ? '🎭' : '🏆'}</div><h3 class="text-2xl font-black text-center">${winnerText}</h3>${(game.independentWinners||[]).length?'<p class="text-center text-amber-800 font-bold">Η Ιεζάβελ κέρδισε την προσωπική της αποστολή.</p>':''}<div class="space-y-2">${(room.finalRoles||[]).map(player=>`<div class="special-score-row"><span>${html(player.name)} <span class="text-xs text-slate-500">— ${html(player.title)} · ${player.team === 'evil' ? 'Κακοί' : player.team === 'independent' ? 'Ανεξάρτητη' : 'Καλοί'}</span></span><strong>${player.alive?'Ζωντανός':'Αποχώρησε'}</strong></div>`).join('')}</div><button type="button" onclick="app.openPalermoMode()" class="special-primary-button w-full">Νέα παρτίδα</button></div>`;
       return;
     }
     if (!myRole) {
@@ -716,10 +733,10 @@
     const notification = myRole.investigatorResult ? `<div class="special-private-message"><strong>${html(myRole.investigatorResult.title)}</strong><p>${html(myRole.investigatorResult.message)}</p></div>` : '';
     let content = '';
     if (game.phase === 'role-reveal') {
-      content = `${roleCard(role, `<div class="text-xs text-indigo-700 mt-2">${role.knownKillers?.length ? `Γνωρίζεις: ${role.knownKillers.map(html).join(', ')}` : ''}${role.partner ? `${html(role.partnerLabel || 'Γνωρίζεις')} : ${html(role.partner)}` : ''}</div>`)}<p class="text-sm text-slate-600">Διάβασε τη μυστική αποστολή σου και δήλωσε ότι είσαι έτοιμος.</p><button type="button" onclick="app.submitPalermoReady()" class="special-primary-button w-full" ${me?.ready?'disabled':''}>${me?.ready?'✓ Δήλωσες έτοιμος':'Είμαι έτοιμος'}</button><p class="text-xs text-slate-500">Έτοιμοι: ${players.filter(p=>p.ready).length}/${players.length}</p>`;
+      content = `${roleCard(role, `<div class="text-xs text-indigo-700 mt-2">${role.knownKillers?.length ? `Γνωρίζεις: ${role.knownKillers.map(html).join(', ')}` : ''}${role.partner ? `${html(role.partnerLabel || 'Γνωρίζεις')} : ${html(role.partner)}` : ''}</div>`)}<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-950"><strong>Η μυστική αποστολή σου</strong><p class="mt-1">${html(role.instructions || role.description)}</p><p class="mt-2 text-xs font-bold">Στόχος: ${html(role.winCondition || 'Βοήθησε την ομάδα σου να κερδίσει.')}</p></div><p class="text-sm text-slate-600">Διάβασε τη μυστική αποστολή σου και δήλωσε ότι είσαι έτοιμος.</p><button type="button" onclick="app.submitPalermoReady()" class="special-primary-button w-full" ${me?.ready?'disabled':''}>${me?.ready?'✓ Δήλωσες έτοιμος':'Είμαι έτοιμος'}</button><p class="text-xs text-slate-500">Έτοιμοι: ${players.filter(p=>p.ready).length}/${players.length}</p>`;
     } else if (game.phase === 'night') {
       const canAct = !myRole.myActionSubmitted && ['kill','protect','investigate'].includes(myRole.ability) && me?.alive;
-      content = `${notification}${canAct ? `<div class="font-black text-slate-900">${myRole.ability==='kill'?'🌑 Επιλογή στόχου δολοφόνων':myRole.ability==='protect'?'🛡️ Ποιον θα προστατεύσεις;':'🔎 Ποιον θα ερευνήσεις;'}</div><p class="text-xs text-slate-500">${myRole.ability==='kill'?'Ο Κάιν και ο Αχαάβ πρέπει να επιλέξουν τον ίδιο στόχο.':myRole.ability==='protect'?'Η προστασία αποτρέπει μία νυχτερινή επίθεση.':'Το αποτέλεσμα θα το δεις μόνο εσύ.'}</p><div class="grid sm:grid-cols-2 gap-2">${aliveOthers.filter(p=>myRole.ability!=='kill'||!(myRole.knownKillerIds||[]).includes(p.id)).map(p=>`<button onclick="app.submitPalermoOnlineNightAction('${attr(myRole.ability)}','${attr(p.id)}')" class="special-option-button"><span>👤</span>${html(p.name)}</button>`).join('')}</div>` : `<p class="text-sm text-slate-600">${me?.alive ? 'Η νυχτερινή σου ενέργεια ολοκληρώθηκε ή ο ρόλος σου δεν έχει νυχτερινή ενέργεια.' : 'Έχεις αποχωρήσει από την παρτίδα.'} Περίμενε να ολοκληρωθεί η νύχτα.</p>`}${state.isHost?'<button type="button" onclick="app.resolvePalermoOnlineNight()" class="special-primary-button w-full">🌅 Ολοκλήρωση νύχτας</button>':''}`;
+      content = `${notification}${canAct ? `<div class="font-black text-slate-900">${myRole.ability==='kill'?'🌑 Επιλογή στόχου δολοφόνων':myRole.ability==='protect'?'🛡️ Ποιον θα προστατεύσεις;':'🔎 Ποιον θα ερευνήσεις;'}</div><p class="text-xs text-slate-500">${myRole.ability==='kill'?'Ο Κάιν και ο Αχαάβ πρέπει να επιλέξουν τον ίδιο στόχο.':myRole.ability==='protect'?'Η προστασία αποτρέπει μία νυχτερινή επίθεση.':'Το αποτέλεσμα θα το δεις μόνο εσύ.'}</p><div class="grid sm:grid-cols-2 gap-2">${players.filter(p=>p.alive && (myRole.ability==='protect' || p.id!==state.myId)).filter(p=>myRole.ability!=='kill'||!(myRole.knownKillerIds||[]).includes(p.id)).map(p=>`<button onclick="app.submitPalermoOnlineNightAction('${attr(myRole.ability)}','${attr(p.id)}')" class="special-option-button"><span>👤</span>${html(p.name)}${p.id===state.myId?' · Εσύ':''}</button>`).join('')}</div>` : `<p class="text-sm text-slate-600">${me?.alive ? 'Η νυχτερινή σου ενέργεια ολοκληρώθηκε ή ο ρόλος σου δεν έχει νυχτερινή ενέργεια.' : 'Έχεις αποχωρήσει από την παρτίδα.'} Περίμενε να ολοκληρωθεί η νύχτα.</p>`}${state.isHost?'<button type="button" onclick="app.resolvePalermoOnlineNight()" class="special-primary-button w-full">🌅 Ολοκλήρωση νύχτας</button>':''}`;
     } else if (game.phase === 'day') {
       content = `${notification}<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-950">${html(game.message || 'Η πόλη ξύπνησε. Συζητήστε και προσπαθήστε να καταλάβετε ποιοι είναι οι δολοφόνοι.')}</div>${myRole.roleId==='judas' && !myRole.hasDefected && me?.alive ? '<button type="button" onclick="app.judasDefectOnline()" class="special-danger-button w-full">🎭 Πρόδωσε την ομάδα και άλλαξε πλευρά</button>' : ''}<div class="font-black text-slate-900">💬 Συζήτηση</div><div class="special-chat-log">${(game.chat||[]).map(item=>`<div><strong>${html(item.name)}:</strong> ${html(item.message)}</div>`).join('') || '<p class="text-slate-400">Δεν έχουν σταλεί μηνύματα.</p>'}</div><div class="flex gap-2"><input id="palermo-chat-message" maxlength="240" class="special-input" placeholder="Γράψε μήνυμα…"><button type="button" onclick="app.sendPalermoOnlineChat()" class="special-secondary-button">Αποστολή</button></div>${me?.alive && !myRole.myVoteSubmitted ? `<div class="font-black text-slate-900 mt-2">🗳️ Ψήφισε ποιον θεωρείς ύποπτο</div><div class="grid sm:grid-cols-2 gap-2">${aliveOthers.map(p=>`<button onclick="app.submitPalermoOnlineVote('${attr(p.id)}')" class="special-option-button"><span>🗳️</span>${html(p.name)}</button>`).join('')}</div>` : '<p class="text-sm text-slate-500">Η ψήφος σου καταχωρίστηκε ή δεν μπορείς να ψηφίσεις.</p>'}${state.isHost?`<button type="button" onclick="app.resolvePalermoOnlineVote()" class="special-primary-button w-full">Καταμέτρηση ψήφων (${game.voteCount}/${game.livingCount})</button>`:''}`;
     }

@@ -10,7 +10,7 @@ const leaderboardApi = fs.readFileSync('server/leaderboard.mjs', 'utf8');
 const i18n = fs.readFileSync('public/assets/js/app/i18n.v1.js', 'utf8');
 const css = fs.readFileSync('public/assets/css/app.v5.css', 'utf8');
 
-assert.ok(html.includes('onclick="app.startSurvivalMode()"') && html.includes('Μάχη Επιβίωσης') && html.includes('ΞΕΚΙΝΑ ΤΗ ΜΑΧΗ!'), 'The home screen must expose a labelled Survival Battle start button.');
+assert.ok(html.includes('onclick="app.startSurvivalMode()"') && html.includes('Μάχη Επιβίωσης') && html.includes('Παίξε τη Μάχη Επιβίωσης'), 'The home screen must explain and label the Survival Battle start button.');
 assert.ok(html.includes('id="game-survival-hud"') && html.includes('id="game-survival-lives"'), 'The survival HUD and lives indicator must exist.');
 assert.ok(gameplay.includes('startSurvivalMode()') && gameplay.includes("this.gameMode = 'survival'"), 'Survival mode must initialize as a distinct game mode.');
 assert.ok(gameplay.includes('this.timeLimit = 12') && gameplay.includes('this.survivalLives = 3'), 'Survival must start with 3 lives and a 12-second timer.');
@@ -25,6 +25,6 @@ assert.ok(gameplay.includes("this.gameMode === 'survival' ? 'survival' : 'solo'"
 assert.ok(leaderboard.includes("key: 'survival'") && leaderboard.includes("e.mode === 'survival'"), 'The leaderboard must provide a separate Survival filter.');
 assert.ok(leaderboardApi.includes("['solo', 'online', 'survival']"), 'The server must accept Survival leaderboard results.');
 assert.ok(i18n.includes("'Μάχη Επιβίωσης': 'Survival Battle'") && i18n.includes("'ΖΩΕΣ': 'LIVES'"), 'Survival UI must be translated into English.');
-assert.ok(css.includes('.survival-mode-card') && css.includes('prefers-reduced-motion'), 'The mode must have animated styling and respect reduced-motion preferences.');
+assert.ok(css.includes('.survival-mode-card') && css.includes('.survival-mode-cta') && css.includes('prefers-reduced-motion'), 'The mode must have visible CTA styling and respect reduced-motion preferences.');
 
 console.log('Survival mode checks passed: 3 lives, timed questions, staged difficulty, combo scoring, HUD, persistence, and localization.');

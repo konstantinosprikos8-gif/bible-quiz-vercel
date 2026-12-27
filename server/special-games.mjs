@@ -60,7 +60,7 @@ function safeRoomView(room, uid) {
         id: playerId,
         name: clean(room.players?.[playerId]?.name, 24),
         roleId: privateRole.roleId,
-        title: PALERMO_ROLES[privateRole.roleId]?.title || 'Μαθητής του Ιησού',
+        title: PALERMO_ROLES[privateRole.roleId]?.title || 'Μαθητές του Ιησού',
         team: privateRole.team,
         hasDefected: privateRole.hasDefected === true,
         alive: room.players?.[playerId]?.alive !== false
@@ -327,10 +327,10 @@ export async function handler(event) {
           const type = String(body.type || '');
           const targetUid = String(body.targetUid || '');
           const target = players[targetUid];
-          if (!target || target.alive === false || targetUid === user.uid) throw fail(400, 'Επίλεξε άλλον ζωντανό παίκτη.');
+          if (!target || target.alive === false || (targetUid === user.uid && type !== 'protect')) throw fail(400, type === 'protect' ? 'Επίλεξε έναν ζωντανό παίκτη για προστασία.' : 'Επίλεξε άλλον ζωντανό παίκτη.');
           const valid = (ownRole.roleId === 'cain' || ownRole.roleId === 'ahab') ? type === 'kill'
             : ownRole.roleId === 'luke' ? type === 'protect'
-            : ownRole.roleId === 'paul' ? type === 'investigate' : false;
+            : false;
           if (!valid) throw fail(403, 'Ο ρόλος σου δεν έχει αυτή τη νυχτερινή ενέργεια.');
           if (game.nightActions?.[user.uid]) throw fail(409, 'Η νυχτερινή σου ενέργεια έχει ήδη καταχωριστεί.');
           game.nightActions = { ...(game.nightActions || {}), [user.uid]: { type, targetUid } };
@@ -367,7 +367,7 @@ export async function handler(event) {
           requireHost(room, user.uid);
           if (game.phase !== 'night') throw fail(409, 'Δεν είναι ώρα να λυθεί η νύχτα.');
           const livingIds = Object.keys(players).filter(id => players[id].alive !== false && Number(players[id].lastSeen) > Date.now() - ACTIVE_MS);
-          const abilityOwners = livingIds.filter(id => ['cain', 'ahab', 'luke', 'paul'].includes(privateRoles[id]?.roleId));
+          const abilityOwners = livingIds.filter(id => ['cain', 'ahab', 'luke'].includes(privateRoles[id]?.roleId));
           if (abilityOwners.some(id => !game.nightActions?.[id])) throw fail(409, 'Περίμενε να ολοκληρώσουν τις νυχτερινές ενέργειες οι ειδικοί ρόλοι.');
           const killers = livingIds.filter(id => ['cain', 'ahab'].includes(privateRoles[id]?.roleId));
           const targets = killers.map(id => game.nightActions?.[id]?.targetUid).filter(Boolean);
@@ -397,7 +397,8 @@ export async function handler(event) {
           game.lastEliminated = eliminated;
           game.message = tied ? 'Η ψηφοφορία έληξε ισόπαλη. Κανείς δεν αποχώρησε.' : eliminated.length ? `Η ψηφοφορία αποφάσισε την αποχώρηση: ${eliminated.map(item => item.name).join(' και ')}.${independentWinners.length ? ' Η Ιεζάβελ πέτυχε την προσωπική της νίκη.' : ''}` : 'Δεν υπήρξε απόφαση στην ψηφοφορία.';
           game.votes = {};
-          const winner = resolvePalermoVictory(players, privateRoles);
+          const jesterVotedOut = eliminated.some(item => privateRoles[item.id]?.roleId === 'jezebel');
+          const winner = jesterVotedOut ? 'independent' : resolvePalermoVictory(players, privateRoles);
           if (winner) { game.winner = winner; room.status = 'finished'; game.phase = 'finished'; }
           else { game.phase = 'night'; game.day = (Number(game.day) || 1) + 1; }
         } else {

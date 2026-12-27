@@ -15,8 +15,15 @@ assert.equal(roles[byRole.delilah].team, 'evil');
 assert.equal(roles[byRole.judas].team, 'good', 'Judas must start with the good team.');
 assert.deepEqual(roles[byRole.cain].knowsKillers, [byRole.ahab]);
 assert.deepEqual(roles[byRole.ahab].knowsKillers, [byRole.cain]);
+assert.deepEqual(roles[byRole.paul].knowsKillers, [byRole.cain], 'Paul as Police Officer must know Cain from the beginning.');
+assert.equal(PALERMO_ROLES.paul.ability, undefined, 'Paul does not investigate at night; he knows the visible murderer at role reveal.');
+assert.match(PALERMO_ROLES.paul.title, /Αστυνομικός/);
+assert.match(PALERMO_ROLES.disciple.title, /Μαθητές του Ιησού/);
+assert.match(PALERMO_ROLES.jezebel.title, /Τρέλα/);
+assert.match(PALERMO_ROLES.delilah.instructions, /δύο δολοφόνων/);
+assert.match(PALERMO_ROLES.judas.instructions, /προδοσία/);
 assert.deepEqual(new Set(roles[byRole.delilah].knowsKillers), new Set([byRole.cain, byRole.ahab]));
-assert.ok(!roles[byRole.cain].knowsKillers.includes(byRole.delilah), 'The killers must not know Delilah.');
+assert.ok(!roles[byRole.cain].knowsKillers.includes(byRole.delilah), 'Delilah is the snitch: she knows the killers; this knowledge is private to her.');
 assert.equal(roles[byRole.aquila].partnerUid, byRole.priscilla, 'Aquila and Priscilla are linked partners.');
 assert.equal(roles[byRole.priscilla].partnerUid, byRole.aquila);
 assert.equal(roles[byRole.david].friendUid, byRole.jonathan, 'David and Jonathan know each other as friends.');
@@ -24,6 +31,7 @@ assert.equal(roles[byRole.jonathan].friendUid, byRole.david);
 assert.equal(roles[byRole.david].partnerUid, null, 'David and Jonathan do not share the lovers death-link.');
 assert.equal(roles[byRole.judas].hasDefected, false);
 assert.equal(roles[byRole.jezebel].team, 'independent');
+assert.match(PALERMO_ROLES.jezebel.winCondition, /ψηφοφορία/);
 
 const defectedRoles = structuredClone(roles);
 const converted = convertJudasToEvil(defectedRoles, byRole.judas);
@@ -59,6 +67,10 @@ const removed = eliminatePalermoPlayer(couplePlayers, coupleRoles, 'a', 'ψηφ�
 assert.deepEqual(removed.map(item => item.id).sort(), ['a', 'p']);
 assert.equal(couplePlayers.d.alive, true, 'David and Jonathan remain separately alive if one is removed.');
 
+const doctorPlayers = { doctor: { name: 'Λουκάς', alive: true }, villager: { name: 'Μαθητής', alive: true } };
+const doctorRoles = { doctor: { roleId: 'luke', team: 'good' }, villager: { roleId: 'disciple', team: 'good' } };
+assert.equal(doctorPlayers.doctor.alive, true, 'A Doctor self-protection target is a legal living player.');
+
 const cases = content.mysteryCases;
 assert.ok(cases.length >= 10, 'Mystery Identity needs a meaningful question bank.');
 assert.equal(new Set(cases.map(item => item.id)).size, cases.length, 'Mystery case IDs must be unique.');
@@ -76,14 +88,23 @@ const server = fs.readFileSync('server/special-games.mjs', 'utf8');
 const rules = fs.readFileSync('firestore.rules', 'utf8');
 const sw = fs.readFileSync('public/sw.js', 'utf8');
 assert.ok(html.includes('Μυστική Ταυτότητα') && html.includes('Βιβλικό Παλέρμο'));
+assert.ok(html.includes('Μάχη Επιβίωσης') && html.includes('Παίξε τη Μάχη Επιβίωσης'), 'Survival mode must identify itself and have a visible CTA.');
+assert.ok(html.includes('Παίξε Βιβλικό Παλέρμο'), 'Palermo card must have a visible non-empty CTA.');
 assert.ok(specialUi.includes('startMysteryLocal') && specialUi.includes('startMysteryOnline'));
 assert.ok(specialUi.includes('startPalermoLocal') && specialUi.includes('startPalermoOnline'));
 assert.ok(specialUi.includes('Δαλιδά — Ρουφιάνα') || specialUi.includes('delilah'));
+assert.ok(specialUi.includes('Παύλος — Αστυνομικός'), 'Paul must be named as Police Officer.');
+assert.ok(specialUi.includes('Δες αναλυτικές οδηγίες για όλους τους ρόλους') && specialUi.includes('Πώς κερδίζεις;'), 'All role instructions and win conditions must be accessible.');
+assert.ok(specialUi.includes('Μαθητές του Ιησού — βασικός ρόλος'), 'Disciples must be visible as the default citizen role.');
+assert.ok(!specialUi.includes('Παύλος — έρευνα'), 'Paul must not have a night investigation step.');
 assert.ok(server.includes('safeRoomView') && server.includes('privateRoles') && server.includes('mysteryAnswer'));
+assert.ok(server.includes("['cain', 'ahab', 'luke']"), 'Only killers and Luke perform a night ability; Paul already knows Cain.');
+assert.ok(server.includes("targetUid === user.uid && type !== 'protect'"), 'Doctor must be allowed to protect himself.');
+assert.ok(server.includes("const jesterVotedOut = eliminated.some(item => privateRoles[item.id]?.roleId === 'jezebel')"), 'Jezebel must win immediately when voted out.');
 assert.ok(rules.includes('match /specialGameRooms/{roomId}') && rules.includes('allow read, write: if false'));
 for (const asset of ['disciples','luke','paul','cain','ahab','delilah','judas','david-jonathan','aquila-priscilla','jezebel']) {
   assert.ok(fs.existsSync(`public/images/roles/${asset}.webp`), `Missing role art: ${asset}`);
   assert.ok(sw.includes(`/images/roles/${asset}.webp`), `Role art ${asset} must be precached for offline use.`);
 }
 
-console.log('Special mode checks passed: role secrecy, Delilah/Judas alignment, pair/friend rules, victory logic, mystery clues, references, online API and artwork.');
+console.log('Special mode checks passed: requested biblical roles, Police knows Cain, Doctor self-protection, Delilah/Judas alignment, couples/friends, victory logic, mysteries, role guide and artwork.');

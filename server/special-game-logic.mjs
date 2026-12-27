@@ -56,6 +56,8 @@ export function buildPalermoRoleAssignments(playersMap, selectedRoleIds, roleDef
     result[byRole.cain].knowsKillers = [byRole.ahab];
     result[byRole.ahab].knowsKillers = [byRole.cain];
   }
+  // Palermo reference rule: the Police Officer knows the visible murderer from the start.
+  if (byRole.paul && byRole.cain) result[byRole.paul].knowsKillers = [byRole.cain];
   if (byRole.delilah) result[byRole.delilah].knowsKillers = [byRole.cain, byRole.ahab].filter(Boolean);
   if (byRole.judas) result[byRole.judas].team = 'good';
   if (byRole.aquila && byRole.priscilla) {

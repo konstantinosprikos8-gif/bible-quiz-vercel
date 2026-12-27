@@ -33,6 +33,7 @@ const tests = [
   'scripts/check-online-performance.mjs',
   'scripts/check-survival-mode.mjs',
   'scripts/check-special-modes.mjs',
+  'scripts/check-palermo-role-rules.mjs',
   'scripts/check-telemetry.mjs',
   'scripts/check-html-assets.mjs'
 ].filter(file => fs.existsSync(file));
@@ -44,4 +45,4 @@ for (const file of tests) {
   }
   if (result.stdout) process.stdout.write(result.stdout);
 }
-console.log(`Bible Quiz 2.0.1 release checks passed (${uniqueFiles.length} JavaScript files checked, ${tests.length} validation suites).`);
+console.log(`Bible Quiz 2.0.2 release checks passed (${uniqueFiles.length} JavaScript files checked, ${tests.length} validation suites).`);
