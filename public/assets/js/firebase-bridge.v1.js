@@ -37,11 +37,11 @@
                 try { return await this.initPromise; }
                 finally { this.initPromise = null; }
             },
-            async api(path, payload) {
+            async api(path, payload, timeoutMs = 12000) {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
                 const token = await this.user.getIdToken();
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 12000);
+                const timeoutId = setTimeout(() => controller.abort(), Math.max(1000, Math.min(35000, Number(timeoutMs) || 12000)));
                 try {
                     const response = await fetch(path, {
                         method: 'POST',
@@ -53,7 +53,7 @@
                     if (!response.ok) throw new Error(data.error || `Σφάλμα server (${response.status})`);
                     return data;
                 } catch (error) {
-                    if (error?.name === 'AbortError') throw new Error('Η σύνδεση καθυστέρησε πάνω από 12 δευτερόλεπτα. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
+                    if (error?.name === 'AbortError') throw new Error('Η σύνδεση καθυστέρησε. Έλεγξε το διαδίκτυο και δοκίμασε ξανά.');
                     throw error;
                 } finally {
                     clearTimeout(timeoutId);
@@ -65,19 +65,65 @@
             subscribeRoom(roomCode, onData, onStatus) {
                 if (!this.enabled || !this.db) return null;
                 const roomRef = doc(this.db, 'rooms', roomCode);
-                const unsubRoom = onSnapshot(roomRef, snap => {
-                    if (!snap.exists()) { onStatus?.('missing'); return; }
-                    onStatus?.('connected');
-                    const d = snap.data();
-                    onData({ type: 'ROOM_STATE', roomCode, status: d.status, gameType: d.gameType === 'audio' ? 'audio' : 'classic', teamsEnabled: d.teamsEnabled === true, teamCount: Number(d.teamCount) || 0, audioBreak: d.audioBreak?.active === true ? d.audioBreak : null, round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null, msgId: `state_${d.updatedAt?.toMillis?.() || Date.now()}` });
-                }, error => { console.error('Room listener:', error); onStatus?.('error'); });
                 const eventsRef = query(collection(this.db, 'rooms', roomCode, 'events'), orderBy('createdAt', 'desc'), limit(20));
-                let firstSnapshot = true;
-                const unsubEvents = onSnapshot(eventsRef, snap => {
-                    if (firstSnapshot) { firstSnapshot = false; return; }
-                    snap.docChanges().forEach(change => { if (change.type === 'added') onData(change.doc.data()); });
-                }, error => console.error('Room events listener:', error));
-                return () => { unsubRoom(); unsubEvents(); };
+                let unsubRoom = null;
+                let unsubEvents = null;
+                let retryTimer = null;
+                let retryAttempt = 0;
+                let stopped = false;
+
+                const detach = () => {
+                    if (typeof unsubRoom === 'function') { try { unsubRoom(); } catch (_) {} }
+                    if (typeof unsubEvents === 'function') { try { unsubEvents(); } catch (_) {} }
+                    unsubRoom = null;
+                    unsubEvents = null;
+                };
+                const scheduleRetry = error => {
+                    if (stopped || retryTimer) return;
+                    console.error('Room live listener:', error);
+                    detach();
+                    onStatus?.('reconnecting');
+                    const delay = Math.min(30000, 1000 * (2 ** Math.min(retryAttempt, 5)));
+                    retryAttempt += 1;
+                    retryTimer = window.setTimeout(() => {
+                        retryTimer = null;
+                        attach();
+                    }, delay);
+                };
+                const attach = () => {
+                    if (stopped) return;
+                    detach();
+                    let firstEventsSnapshot = true;
+                    unsubRoom = onSnapshot(roomRef, snap => {
+                        retryAttempt = 0;
+                        if (!snap.exists()) { onStatus?.('missing'); return; }
+                        onStatus?.('connected');
+                        const d = snap.data();
+                        // The retained room snapshot is authoritative reconciliation data.
+                        // Process it again after reconnect, even when updatedAt is unchanged.
+                        onData({ type: 'ROOM_STATE', roomCode, status: d.status, gameType: d.gameType === 'audio' ? 'audio' : 'classic', teamsEnabled: d.teamsEnabled === true, teamCount: Number(d.teamCount) || 0, audioBreak: d.audioBreak?.active === true ? d.audioBreak : null, audioBreakUsed: d.audioBreakUsed === true, round: Number(d.round) || 1, countdownUntil: Number(d.countdownUntil) || 0, players: Object.values(d.players || {}), questionIds: d.questionIds || [], currentQuestionIdx: d.currentQuestionIdx || 0, timeLimit: d.timeLimit || 25, difficulty: d.difficulty || 'all', category: d.category || 'all', senderId: null });
+                    }, scheduleRetry);
+                    unsubEvents = onSnapshot(eventsRef, snap => {
+                        if (firstEventsSnapshot) { firstEventsSnapshot = false; return; }
+                        snap.docChanges().forEach(change => { if (change.type === 'added') onData(change.doc.data()); });
+                    }, scheduleRetry);
+                };
+                const onBrowserOnline = () => {
+                    if (stopped) return;
+                    if (retryTimer) window.clearTimeout(retryTimer);
+                    retryTimer = null;
+                    retryAttempt = 0;
+                    attach();
+                };
+                window.addEventListener('online', onBrowserOnline);
+                attach();
+                return () => {
+                    stopped = true;
+                    window.removeEventListener('online', onBrowserOnline);
+                    if (retryTimer) window.clearTimeout(retryTimer);
+                    retryTimer = null;
+                    detach();
+                };
             },
             async writeRoom(roomCode, payload) { return this.api('/api/room', { action: 'state', roomCode, payload }); },
             async updatePresence(roomCode, player) { return this.api('/api/room', { action: 'presence', roomCode, player }); },
@@ -100,6 +146,7 @@
             async writeLeaderboardEntry(_entryId, entry) { return this.api('/api/leaderboard', { ...entry, runId: entry.id, correct: entry.correct, totalQuestions: entry.totalQuestions }); },
             async submitQuestionSuggestion(suggestion) { return this.api('/api/suggestions', { action: 'submit', suggestion }); },
             async saveStudyMatch(match) { return this.api('/api/study', { action: 'save', match }); },
+            async askAiStudy(payload) { return this.api('/api/ai-study', payload, 30000); },
             async fetchPersonalStudy() {
                 if (!this.user) throw new Error('Δεν υπάρχει σύνδεση Firebase.');
                 const token = await this.user.getIdToken();

@@ -136,10 +136,12 @@
 
         recordGamificationResult(ranking) {
             const data = this.getGamificationData();
-            const totalQuestions = this.activeQuestions.length;
             const player = this.mode === 'solo' ? this.soloPlayer
                 : this.mode === 'online' ? (this.online.playersMap?.get(this.online.myId) || ranking.find(p => p.id === this.online.myId) || ranking[0])
                 : ranking[0];
+            const totalQuestions = this.gameMode === 'survival' && this.mode === 'solo'
+                ? Math.max(1, (Number(player?.correct) || 0) + (Number(this.survivalWrongAnswers) || 0))
+                : this.activeQuestions.length;
             const correct = this.mode === 'local'
                 ? (this.localPlayers || []).reduce((sum, p) => sum + (Number(p.correct) || 0), 0)
                 : Math.max(0, Number(player?.correct) || 0);

@@ -3,11 +3,76 @@
 (function registerBibleQuizFeature() {
     if (!window.BibleQuizApp) throw new Error("BibleQuizApp core must load before feature modules.");
     Object.assign(window.BibleQuizApp.prototype, {
+        startSurvivalMode() {
+            this.sound.playClick();
+            this.mode = 'solo';
+            this.gameMode = 'survival';
+            this.isDailyChallenge = false;
+            this.dailyChallengeDate = null;
+            this.selectedDifficulty = 'all';
+            this.selectedCategories = new Set(this.categories);
+            this.questionCount = 30;
+            this.timeLimit = 12;
+            this.survivalLives = 3;
+            this.survivalWrongAnswers = 0;
+            if (this.survivalFinishTimer) clearTimeout(this.survivalFinishTimer);
+            this.survivalFinishTimer = null;
+            this.sessionBestStreak = 0;
+
+            const all = this.getAllQuestions();
+            const staged = ['easy', 'medium', 'hard'].flatMap(level =>
+                this.shuffleArray(all.filter(question => question.difficulty === level)).slice(0, 10)
+            );
+            const used = new Set(staged.map(question => String(question.id)));
+            const remaining = this.shuffleArray(all.filter(question => !used.has(String(question.id))));
+            const questions = [...staged, ...remaining].slice(0, Math.min(30, all.length));
+            if (!questions.length) {
+                this.showToast(this.language === 'en' ? 'No questions are available right now.' : 'Δεν υπάρχουν διαθέσιμες ερωτήσεις αυτή τη στιγμή.', 'warning');
+                return;
+            }
+
+            this.activeQuestions = questions;
+            this.unusedQuestionPool = [];
+            this.currentQuestionIdx = 0;
+            this.currentTurnPlayerIdx = 0;
+            this.lifelines = { fifty: false, hint: false, swap: false };
+            this.fiftyFiftyHidden = null;
+            this.soloPlayer = { id: 'solo', name: this.language === 'en' ? 'You' : 'Εσείς', avatar: '🛡️', score: 0, streak: 0, correct: 0 };
+            this.beginStudyTracking();
+            this.showView('game');
+            this.renderCurrentQuestion();
+            this.persistAppState();
+        },
+
+        renderSurvivalHud() {
+            const hud = document.getElementById('game-survival-hud');
+            if (!hud) return;
+            const active = this.gameMode === 'survival' && this.mode === 'solo';
+            hud.classList.toggle('hidden', !active);
+            if (!active) return;
+            const hearts = document.getElementById('game-survival-lives');
+            const level = document.getElementById('game-survival-level');
+            const multiplier = document.getElementById('game-survival-multiplier');
+            if (hearts) hearts.textContent = `${'❤️'.repeat(Math.max(0, this.survivalLives))}${'🖤'.repeat(Math.max(0, 3 - this.survivalLives))}`;
+            if (level) level.textContent = this.language === 'en'
+                ? `Stage ${Math.min(3, Math.floor(this.currentQuestionIdx / 10) + 1)} / 3`
+                : `Επίπεδο ${Math.min(3, Math.floor(this.currentQuestionIdx / 10) + 1)} / 3`;
+            const streak = Number(this.soloPlayer?.streak) || 0;
+            const boost = Math.min(2.5, 1 + Math.floor(streak / 3) * 0.25);
+            if (multiplier) multiplier.textContent = `x${boost.toFixed(2).replace(/\.00$/, '')}`;
+        },
+
         startLocalOrSoloGame() {
             this.sound.playClick();
             this.isDailyChallenge = false;
             this.dailyChallengeDate = null;
             this.sessionBestStreak = 0;
+            this.gameMode = 'classic';
+            this.soloAudioBreakUsed = false;
+            this.survivalLives = 3;
+            this.survivalWrongAnswers = 0;
+            if (this.survivalFinishTimer) clearTimeout(this.survivalFinishTimer);
+            this.survivalFinishTimer = null;
             const sourcePool = this.getFilteredQuestionsPool();
             const allTopicsSelected = this.selectedCategories.size === this.categories.length;
             const requested = Math.min(this.questionCount, sourcePool.length);
@@ -53,6 +118,7 @@
             }
             // Display text is localized per device; the original question ID and correct index stay unchanged.
             const displayQ = this.getLocalizedQuestion ? this.getLocalizedQuestion(q) : q;
+            this.renderSurvivalHud();
         
             const restoreAnswered = !!options.restore && this.hasAnsweredCurrent;
             const restoredAnswerIdx = this.lastAnswerIdx;
@@ -395,11 +461,13 @@
             const diffMult = (this.difficultyMeta[q.difficulty]?.mult) || 1.0;
         
             let pointsEarned = 0;
+            let survivalBoost = 1;
             if (isCorrect) {
                 const speedBonus = this.timeLimit > 0 ? Math.round((this.timeLeft / this.timeLimit) * 50) : 25;
                 const newStreak = (player ? player.streak : 0) + 1;
                 const streakBonus = newStreak >= 2 ? 25 : 0;
-                pointsEarned = Math.round((100 + speedBonus + streakBonus) * diffMult);
+                survivalBoost = this.gameMode === 'survival' ? Math.min(2.5, 1 + Math.floor(newStreak / 3) * 0.25) : 1;
+                pointsEarned = Math.round((100 + speedBonus + streakBonus) * diffMult * survivalBoost);
         
                 if (player) {
                     player.score += pointsEarned;
@@ -410,8 +478,13 @@
                 this.sound.playCorrect(player ? player.streak : 1);
             } else {
                 if (player) player.streak = 0;
+                if (this.gameMode === 'survival' && this.mode === 'solo') {
+                    this.survivalLives = Math.max(0, this.survivalLives - 1);
+                    this.survivalWrongAnswers += 1;
+                }
                 this.sound.playWrong();
             }
+            this.renderSurvivalHud();
         
             if (this.mode === 'online' && player) {
                 player.answeredQIdx = this.currentQuestionIdx;
@@ -451,6 +524,17 @@
         
             fbRef.textContent = `📖 ${displayQ.reference || q.reference}`;
             fbExp.textContent = displayQ.explanation || (this.language === 'en' ? `The correct answer is: ${displayOptions[correctIdx]}.` : `Η σωστή απάντηση είναι: ${q.options[correctIdx]}.`);
+            if (this.gameMode === 'survival' && this.mode === 'solo') {
+                if (isCorrect) {
+                    fbTitle.textContent = this.language === 'en'
+                        ? `Correct! +${pointsEarned} points · x${survivalBoost.toFixed(2)} combo`
+                        : `Σωστά! +${pointsEarned} πόντοι · μπόνους x${survivalBoost.toFixed(2)}`;
+                } else {
+                    fbTitle.textContent = this.survivalLives > 0
+                        ? (this.language === 'en' ? `A life is gone. ${this.survivalLives} left!` : `Έχασες μία ζωή. Απομένουν ${this.survivalLives}!`)
+                        : (this.language === 'en' ? '💔 Run over — all lives used!' : '💔 Τέλος! Εξαντλήθηκαν οι ζωές σου!');
+                }
+            }
         
             const nextBtn = document.getElementById('btn-next-question');
             const waitStatus = document.getElementById('game-online-wait-status');
@@ -468,14 +552,16 @@
             } else {
                 waitStatus.classList.add('hidden');
                 nextBtn.classList.remove('hidden');
-                nextBtn.textContent = this.currentQuestionIdx + 1 >= this.activeQuestions.length
-                    ? (this.language === 'en' ? '🏆 View Results →' : '🏆 Δείτε τα Αποτελέσματα →')
-                    : (this.language === 'en' ? 'Next Question →' : 'Επόμενη Ερώτηση →');
+                nextBtn.textContent = this.gameMode === 'survival' && this.survivalLives <= 0
+                    ? (this.language === 'en' ? '🏁 View survival results' : '🏁 Δείτε τα αποτελέσματα')
+                    : (this.currentQuestionIdx + 1 >= this.activeQuestions.length
+                        ? (this.language === 'en' ? '🏆 View Results →' : '🏆 Δείτε τα Αποτελέσματα →')
+                        : (this.language === 'en' ? 'Next Question →' : 'Επόμενη Ερώτηση →'));
             }
         },
 
         maybeAdvanceOnlineQuestion() {
-            if (this.mode !== 'online' || !this.online.isHost || this.online.status !== 'playing' || this.online.advancing || this.online.advanceRequestInFlight) return;
+            if (this.mode !== 'online' || !this.online.isHost || this.online.status !== 'playing' || this.online.audioBreakActive || this.online.audioBreakStarting || this.online.advancing || this.online.advanceRequestInFlight) return;
             const players = this.getOnlineActivePlayersArray();
             if (!players.length) return;
             // Wait for every recently connected player; stale roster entries are ignored.
@@ -486,6 +572,10 @@
         },
 
         async nextQuestion() {
+            if (this.gameMode === 'survival' && this.mode === 'solo' && this.survivalLives <= 0) {
+                this.finishGame();
+                return;
+            }
             if (this.mode === 'online') {
                 if (!this.online.isHost || this.online.advanceRequestInFlight) return;
                 // Match the server's 60-second presence window to avoid stale roster entries
@@ -499,6 +589,18 @@
                 this.online.advanceRequestInFlight = true;
                 this.online.advancing = true;
                 const nextIdx = this.currentQuestionIdx + 1;
+                // The host inserts one synchronized five-question audio round after
+                // question 15, but only when the match contains at least 16 questions.
+                if (nextIdx === 15 && this.activeQuestions.length > 15 && !this.online.audioBreakUsed) {
+                    let startedAudioBreak = false;
+                    try {
+                        startedAudioBreak = await this.startOnlineAudioBreakAsHost?.({ resumeQuestionIdx: nextIdx }) === true;
+                    } finally {
+                        this.online.advanceRequestInFlight = false;
+                        this.online.advancing = false;
+                    }
+                    if (startedAudioBreak) return;
+                }
                 const playersList = this.getOnlineActivePlayersArray();
                 let movedToNextQuestion = false;
                 try {
@@ -588,10 +690,16 @@
         
             if (this.mode === 'solo') {
                 const p = ranking[0];
-                const totalQ = this.activeQuestions.length;
+                const totalQ = this.gameMode === 'survival'
+                    ? Math.max(1, (Number(p.correct) || 0) + (Number(this.survivalWrongAnswers) || 0))
+                    : this.activeQuestions.length;
                 const accuracy = totalQ > 0 ? Math.round((p.correct / totalQ) * 100) : 0;
-                document.getElementById('results-title').textContent = accuracy >= 70 ? 'Εξαιρετική Επίδοση!' : 'Πολύ Καλή Προσπάθεια!';
-                document.getElementById('results-subtitle').textContent = `Συγκεντρώσατε ${p.score} πόντους (${p.correct}/${totalQ} σωστές απαντήσεις)`;
+                document.getElementById('results-title').textContent = this.gameMode === 'survival'
+                    ? (this.survivalLives > 0 ? '🏆 Ολοκλήρωσες την Επιβίωση!' : '💔 Τέλος Παιχνιδιού!')
+                    : (accuracy >= 70 ? 'Εξαιρετική Επίδοση!' : 'Πολύ Καλή Προσπάθεια!');
+                document.getElementById('results-subtitle').textContent = this.gameMode === 'survival'
+                    ? `Απάντησες ${p.correct}/${totalQ} σωστά • ${p.score} πόντοι • Σερί-ρεκόρ ${this.sessionBestStreak}`
+                    : `Συγκεντρώσατε ${p.score} πόντους (${p.correct}/${totalQ} σωστές απαντήσεις)`;
         
                 if (submitBox && p.score > 0) {
                     submitBox.classList.remove('hidden');
@@ -655,7 +763,9 @@
             const statsGrid = document.getElementById('results-stats-grid');
             const me = this.getCurrentActivePlayer() || ranking[0];
         		
-            const totalQ = this.activeQuestions.length;
+            const totalQ = this.gameMode === 'survival' && this.mode === 'solo'
+                ? Math.max(1, (Number(this.soloPlayer?.correct) || 0) + (Number(this.survivalWrongAnswers) || 0))
+                : this.activeQuestions.length;
             statsGrid.innerHTML = `
                 <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                     <div class="text-[11px] font-bold text-jw-muted">ΕΡΩΤΗΣΕΙΣ</div>
@@ -689,7 +799,9 @@
             }
             const input = document.getElementById('results-global-name');
             const name = (input?.value || player.name || '').trim() || 'Ανώνυμος Μελετητής';
-            const totalQ = Math.max(1, this.activeQuestions.length);
+            const totalQ = this.gameMode === 'survival' && this.mode === 'solo'
+                ? Math.max(1, (Number(player.correct) || 0) + (Number(this.survivalWrongAnswers) || 0))
+                : Math.max(1, this.activeQuestions.length);
             const now = Date.now();
             const entry = {
                 id: 'run_' + String(this.online.myId || 'player').replace(/[^a-zA-Z0-9_-]/g, '') + '_' + now,
@@ -700,7 +812,7 @@
                 totalQuestions: totalQ,
                 accuracy: Math.round((player.correct / totalQ) * 100),
                 difficulty: ['easy', 'medium', 'hard', 'all'].includes(this.selectedDifficulty) ? this.selectedDifficulty : 'all',
-                mode: this.mode === 'online' ? 'online' : 'solo',
+                mode: this.mode === 'online' ? 'online' : (this.gameMode === 'survival' ? 'survival' : 'solo'),
                 ts: now
             };
         
@@ -728,6 +840,8 @@
             this.sound.playClick();
             if (this.mode === 'online') {
                 await this.rematchOnlineRoom();
+            } else if (this.gameMode === 'survival' && this.mode === 'solo') {
+                this.startSurvivalMode();
             } else {
                 this.startLocalOrSoloGame();
             }

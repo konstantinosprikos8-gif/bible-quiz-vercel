@@ -15,7 +15,7 @@
                 if (!item || typeof item.id !== 'string' || !item.id.startsWith('lb_')) continue;
                 if (typeof item.name !== 'string' || !item.name.trim() ||
                     !Number.isFinite(item.score) || item.score <= 0 ||
-                    !['solo', 'online'].includes(item.mode) ||
+                    !['solo', 'online', 'survival'].includes(item.mode) ||
                     !['easy', 'medium', 'hard', 'all'].includes(item.difficulty) ||
                     !Number.isFinite(item.accuracy) || item.accuracy < 0 || item.accuracy > 100 ||
                     !Number.isFinite(item.ts)) continue;
@@ -77,7 +77,8 @@
                 { key: 'hard', label: '🔴 Δύσκολο' },
                 { key: 'medium', label: '🟡 Μεσαίο' },
                 { key: 'easy', label: '🟢 Εύκολο' },
-                { key: 'online', label: '🌐 Online Αγώνες' }
+                { key: 'online', label: '🌐 Online Αγώνες' },
+                { key: 'survival', label: this.language === 'en' ? '🛡️ Survival' : '🛡️ Επιβίωση' }
             ];
         
             tabsEl.innerHTML = filters.map(f => {
@@ -94,6 +95,7 @@
             const filtered = this.leaderboard.entries.filter(e => {
                 if (fKey === 'all') return true;
                 if (fKey === 'online') return e.mode === 'online';
+                if (fKey === 'survival') return e.mode === 'survival';
                 return e.difficulty === fKey;
             });
         
@@ -113,7 +115,7 @@
                                 <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
                                     <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${dMeta.badgeCls}">${dMeta.short}</span>
                                     <span class="text-[11px] font-semibold text-jw-muted">
-                                        ${entry.mode === 'online' ? '🌐 Online' : '🎯 Solo'} • Ακρίβεια ${entry.accuracy || 0}%
+                                        ${entry.mode === 'online' ? '🌐 Online' : entry.mode === 'survival' ? (this.language === 'en' ? '🛡️ Survival' : '🛡️ Επιβίωση') : '🎯 Solo'} • Ακρίβεια ${entry.accuracy || 0}%
                                     </span>
                                 </div>
                             </div>

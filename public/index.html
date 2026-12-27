@@ -270,6 +270,19 @@
                     </div>
                 </button>
 
+                <!-- Νέος τρόπος: Μάχη Επιβίωσης -->
+                <button type="button" onclick="app.startSurvivalMode()" class="game-mode-card survival-mode-card group text-left rounded-3xl p-6 shadow-md border-2 transition-all active:scale-[0.99] flex flex-col justify-between gap-5 relative overflow-hidden">
+                    <div class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full bg-amber-300/20 border border-amber-200/50 text-amber-100 text-[10px] font-extrabold uppercase tracking-wide">⚡ ΝΕΟ MODE</div>
+                    <div class="space-y-3 relative z-10">
+                        <div class="mode-icon w-14 h-14 rounded-2xl bg-white/15 text-3xl flex items-center justify-center group-hover:scale-110 group-hover:rotate-6 transition-transform">🛡️</div>
+                        <div>
+                            <h3 class="text-lg font-extrabold text-white">Μάχη Επιβίωσης</h3>
+                            <p class="text-xs sm:text-sm text-violet-100 mt-1.5 leading-relaxed">3 ζωές • 12 δευτερόλεπτα ανά ερώτηση • η δυσκολία ανεβαίνει. Διατήρησε το σερί σου και μάζεψε πόντους!</p>
+                        </div>
+                    </div>
+                    <div class="relative z-10 w-full py-3 px-4 rounded-2xl bg-white text-violet-950 font-extrabold text-sm text-center transition group-hover:bg-amber-200">Δοκίμασε την επιβίωση →</div>
+                </button>
+
             </div>
 
             <!-- Εργαλεία: Προσωπική Μελέτη, Leaderboard & Διαχειριστής -->
@@ -605,7 +618,7 @@
                 <div id="game-scoreboard-strip" class="flex items-center gap-2 overflow-x-auto pt-1 pb-0.5"></div>
                 <!-- Ενσωματωμένος ηχητικός mini-γύρος: εμφανίζεται σε ενεργό ατομικό παιχνίδι και στον δημιουργό online αγώνα. -->
                 <div id="game-audio-break-control" class="hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-100">
-                    <p id="game-audio-break-note" class="text-xs font-semibold text-violet-900">Στο ατομικό παιχνίδι ξεκινάς 5 τυχαία ηχητικά και μετά συνεχίζεις το ίδιο κουίζ. Στο online τα ξεκινά ο δημιουργός για όλους.</p>
+                    <p id="game-audio-break-note" class="text-xs font-semibold text-violet-900">Σε online αγώνα με πάνω από 15 ερωτήσεις, ο host ξεκινά αυτόματα 5 ηχητικές ερωτήσεις μετά την 15η. Στο solo μπορείς να τις ξεκινήσεις χειροκίνητα. Οι απαντήσεις εμφανίζονται κάτω από το ηχητικό.</p>
                     <button id="btn-game-audio-break" type="button" onclick="app.startInGameAudioBreak()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 disabled:opacity-50" disabled>
                         🎧 Ηχητικός Γύρος (5 ερωτήσεις)
                     </button>
@@ -622,6 +635,14 @@
                     </div>
                 </div>
                 <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold">Η σειρά σας!</span>
+            </div>
+
+            <!-- HUD για τη Μάχη Επιβίωσης -->
+            <div id="game-survival-hud" class="hidden survival-hud" aria-live="polite">
+                <div class="flex items-center gap-2 font-black tracking-wide"><span>🛡️</span><span>ΜΑΧΗ ΕΠΙΒΙΩΣΗΣ</span></div>
+                <div class="flex items-center gap-2"><span class="text-violet-200 text-xs font-bold">ΕΠΙΠΕΔΟ</span><strong id="game-survival-level">Επίπεδο 1 / 3</strong></div>
+                <div class="flex items-center gap-2"><span class="text-violet-200 text-xs font-bold">ΖΩΕΣ</span><strong id="game-survival-lives" aria-label="3 ζωές">❤️❤️❤️</strong></div>
+                <div class="flex items-center gap-2"><span class="text-violet-200 text-xs font-bold">🔥 COMBO</span><strong id="game-survival-multiplier">x1</strong></div>
             </div>
 
             <!-- Κύρια Κάρτα Ερώτησης -->
@@ -798,7 +819,7 @@
                         ▶ Αναπαραγωγή ηχητικού
                     </button>
                     <p id="audio-quiz-audio-note" class="text-xs text-slate-500">Οι ηχογραφήσεις είναι στα Ελληνικά.</p>
-                    <a id="audio-quiz-open-link" href="/assets/audio-who/who-am-i-2.mp3?v=1.5.9" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-bold text-violet-800 underline underline-offset-2">Άνοιγμα ηχητικού αρχείου απευθείας</a>
+                    <a id="audio-quiz-open-link" href="/assets/audio-who/who-am-i-2.mp3?v=1.7.1" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-bold text-violet-800 underline underline-offset-2">Άνοιγμα ηχητικού αρχείου απευθείας</a>
                     <div class="flex flex-wrap items-center gap-2">
                         <button id="audio-quiz-repeat" type="button" onclick="app.replayAudioQuizAudio()" class="px-4 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs sm:text-sm font-extrabold transition">
                             ↻ Επανάληψη ηχητικού
@@ -1017,25 +1038,26 @@
 
     <script src="/firebase-config.js"></script>
     <script src="/assets/js/firebase-bridge-ready.v1.js"></script>
-    <script type="module" src="/assets/js/firebase-bridge.v1.js"></script>
+    <script type="module" src="/assets/js/firebase-bridge.v1.js?v=1.7.1"></script>
 
     <!-- Βάση ερωτήσεων και κοινά βοηθητικά εργαλεία -->
     <script src="/assets/js/question-bank.v2.js" defer></script>
     <script src="/assets/js/app-helpers.v1.js" defer></script>
 
     <!-- Κύρια εφαρμογή: κάθε αρχείο έχει μία ξεκάθαρη ευθύνη -->
-    <script src="/assets/js/app/core.v2.js" defer></script>
+    <script src="/assets/js/app/core.v2.js?v=1.7.1" defer></script>
     <script src="/assets/js/app/home.v2.js" defer></script>
     <script src="/assets/js/app/setup.v2.js" defer></script>
     <script src="/assets/js/app/study.v2.js" defer></script>
-    <script src="/assets/js/app/gameplay.v2.js" defer></script>
-    <script src="/assets/js/app/multiplayer.v2.js" defer></script>
+    <script src="/assets/js/app/study-ai.v1.js" defer></script>
+    <script src="/assets/js/app/gameplay.v2.js?v=1.7.1" defer></script>
+    <script src="/assets/js/app/multiplayer.v2.js?v=1.7.1" defer></script>
     <script src="/assets/js/app/leaderboard.v2.js" defer></script>
     <script src="/assets/js/app/community.v2.js" defer></script>
     <script src="/assets/js/app/questions.en.v1.js" defer></script>
     <script src="/assets/js/app/i18n.v1.js" defer></script>
     <script src="/assets/js/app/audio-quiz-data.v1.js" defer></script>
-    <script src="/assets/js/app/audio-quiz.v1.js" defer></script>
+    <script src="/assets/js/app/audio-quiz.v1.js?v=1.7.1" defer></script>
     <script src="/assets/js/app/bootstrap.v2.js" defer></script>
 
     <!-- PWA ενεργοποιείται μετά την εκκίνηση της εφαρμογής -->

@@ -93,6 +93,7 @@
         renderPersonalStudy(data) {
             const content = document.getElementById('personal-study-content');
             if (!content) return;
+            this.personalStudyData = data;
             const matches = Array.isArray(data.matches) ? data.matches : [];
             const mistakes = Array.isArray(data.mistakes) ? data.mistakes : [];
             const topics = Array.isArray(data.topChapters) ? data.topChapters : [];
@@ -141,11 +142,13 @@
                     <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3"><div class="text-[10px] font-bold text-emerald-800">ΣΩΣΤΕΣ (ΕΩΣ 100 ΑΓΩΝΕΣ)</div><div class="text-xl font-black text-emerald-700">${totalCorrect}</div></div>
                     <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3"><div class="text-[10px] font-bold text-amber-800">ΕΠΙΤΥΧΙΑ (ΕΩΣ 100 ΑΓΩΝΕΣ)</div><div class="text-xl font-black text-amber-700">${accuracy}%</div></div>
                 </div>
+                ${typeof this.renderAiStudyPanel === 'function' ? this.renderAiStudyPanel() : ''}
                 <p class="text-[11px] text-jw-muted">Η προσωπική καταγραφή περιλαμβάνει ατομικούς και online αγώνες. Τα στοιχεία συνδέονται με τον ανώνυμο λογαριασμό Firebase αυτού του browser· οι τοπικοί αγώνες ομάδων στην ίδια συσκευή δεν αποδίδονται σε συγκεκριμένο παίκτη.</p>
                 ${dailyPlan}
                 <section class="rounded-3xl border border-slate-200 p-5 space-y-3"><div><h4 class="font-extrabold text-jw-navy">📚 Βιβλία για περισσότερη επανάληψη</h4><p class="text-xs text-jw-muted">Με βάση τις επιδόσεις σου στους πρόσφατους αποθηκευμένους αγώνες.</p></div>${bookHtml}</section>
                 <section class="space-y-3"><div><h4 class="font-extrabold text-jw-navy">📝 Ερωτήσεις που χρειάζονται επανάληψη</h4><p class="text-xs text-jw-muted">Βλέπεις τη δική σου απάντηση, τη σωστή απάντηση και τη βιβλική παραπομπή.</p></div>${mistakeHtml}</section>
-                <div class="flex justify-end"><button type="button" onclick="app.loadPersonalStudy()" class="px-4 py-2.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold">🔄 Ανανέωση στοιχείων</button></div>`;
+                <div class="flex justify-end"><button type="button" onclick="app.loadPersonalStudy()" class="px-4 py-2.5 rounded-xl bg-jw-light hover:bg-blue-100 text-jw-navy text-xs font-bold">🔄 Ανανέωση στοιχείων</button></div>
+                `;
         }
     });
 })();

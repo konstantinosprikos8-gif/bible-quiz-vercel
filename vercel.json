@@ -99,5 +99,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/ai-study.mjs": {
+      "maxDuration": 30
+    }
+  }
 }

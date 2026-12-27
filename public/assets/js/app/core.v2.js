@@ -84,6 +84,10 @@ window.BibleQuizApp = class BibleQuizApp {
         this.selectedCategories = new Set(this.categories);
         this.questionCount = 10;
         this.timeLimit = 25;
+        this.gameMode = 'classic'; // 'classic' | 'survival'
+        this.survivalLives = 3;
+        this.survivalWrongAnswers = 0;
+        this.survivalFinishTimer = null;
     
         // Τοπικοί Παίκτες
         this.localPlayers = [
@@ -152,7 +156,10 @@ window.BibleQuizApp = class BibleQuizApp {
             fbUnsubRoom: null,
             playersMap: new Map(), // playerId -> { id, name, avatar, score, streak, correct, isHost, answeredQIdx, lastSeen }
             seenMsgIds: new Set(),
-            heartbeatTimer: null
+            heartbeatTimer: null,
+            audioBreakActive: false,
+            audioBreakUsed: false,
+            audioBreakStarting: false
         };
     
         // Παγκόσμιο Leaderboard (Cloud-Synced)
@@ -188,6 +195,9 @@ window.BibleQuizApp = class BibleQuizApp {
                 }
                 if (Number.isFinite(saved.questionCount)) this.questionCount = Math.max(1, Math.min(10000, Math.round(saved.questionCount)));
                 if (Number.isFinite(saved.timeLimit)) this.timeLimit = Math.max(5, Math.min(120, Math.round(saved.timeLimit)));
+                this.gameMode = saved.gameMode === 'survival' ? 'survival' : 'classic';
+                this.survivalLives = Number.isFinite(saved.survivalLives) ? Math.max(0, Math.min(3, Math.round(saved.survivalLives))) : 3;
+                this.survivalWrongAnswers = Number.isFinite(saved.survivalWrongAnswers) ? Math.max(0, Math.min(3, Math.round(saved.survivalWrongAnswers))) : 0;
                 if (Array.isArray(saved.localPlayers) && saved.localPlayers.length) this.localPlayers = saved.localPlayers.slice(0, 8);
                 if (saved.soloPlayer && typeof saved.soloPlayer === 'object') this.soloPlayer = saved.soloPlayer;
                 if (Number.isFinite(saved.gamesPlayed)) this.gamesPlayed = Math.max(0, Math.round(saved.gamesPlayed));
@@ -243,6 +253,9 @@ window.BibleQuizApp = class BibleQuizApp {
                     selectedCategories: Array.from(this.selectedCategories || []),
                     questionCount: this.questionCount,
                     timeLimit: this.timeLimit,
+                    gameMode: this.gameMode,
+                    survivalLives: this.survivalLives,
+                    survivalWrongAnswers: this.survivalWrongAnswers,
                     localPlayers: this.localPlayers,
                     soloPlayer: this.soloPlayer || null,
                     gamesPlayed: this.gamesPlayed,

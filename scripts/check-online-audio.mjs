@@ -15,7 +15,7 @@ assert.ok(!html.includes('id="online-game-type"'), 'The lobby must not offer aud
 assert.ok(!html.includes('id="online-audio-team-mode"'), 'The audio mini-round must not offer team scoring.');
 assert.ok(!html.includes('id="online-audio-preview-button"'), 'No lobby audio-preview selector should remain.');
 assert.ok(html.includes('id="game-audio-break-control"') && html.includes('onclick="app.startInGameAudioBreak()"'), 'The host must start the audio round from inside the active game.');
-assert.ok(audio.includes('async startOnlineAudioBreakAsHost()'), 'The live mini-round start handler is missing.');
+assert.ok(audio.includes('async startOnlineAudioBreakAsHost({ resumeQuestionIdx = null } = {})'), 'The live mini-round start handler is missing.');
 assert.ok(audio.includes("scoring: 'individual'"), 'The shared audio round must explicitly use individual scoring.');
 assert.ok(audio.includes('player.score = (Number(player.score) || 0) + pointsEarned'), 'Correct answers must add points to the individual player.');
 assert.ok(audio.includes('option.en') && audio.includes('option.el'), 'Each player must see choices in their own selected language.');

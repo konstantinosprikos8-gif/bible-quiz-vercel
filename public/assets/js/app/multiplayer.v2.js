@@ -271,9 +271,12 @@
                         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold';
                         badge.textContent = this.language === 'en' ? '🟢 Live connected' : '🟢 Συνδεδεμένο Live';
                         if (brokersText) brokersText.textContent = this.language === 'en' ? 'Room code (Firebase Live):' : 'Κωδικός Δωματίου (Firebase Live):';
-                    } else if (status === 'error' || status === 'missing') {
+                    } else if (status === 'reconnecting') {
+                        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold';
+                        badge.textContent = this.language === 'en' ? '🟡 Reconnecting live room…' : '🟡 Επανασύνδεση στο δωμάτιο…';
+                    } else if (status === 'missing') {
                         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold';
-                        badge.textContent = this.language === 'en' ? '🔴 Live connection problem' : '🔴 Πρόβλημα ζωντανής σύνδεσης';
+                        badge.textContent = this.language === 'en' ? '🔴 Room no longer exists' : '🔴 Το δωμάτιο δεν υπάρχει πλέον';
                     }
                 }
             );
@@ -360,13 +363,15 @@
             if (msg.senderId === this.online.myId) return;
 
             if (msg.type === 'START_AUDIO_BREAK') {
+                this.online.audioBreakUsed = true;
                 this.startOnlineAudioBreakFromState({
                     active: true,
                     breakId: msg.breakId,
                     questionIds: msg.questionIds,
                     currentQuestionIdx: Number(msg.currentQuestionIdx) || 0,
                     timeLimit: Number(msg.timeLimit) || 25,
-                    scoring: 'individual'
+                    scoring: 'individual',
+                    resumeQuestionIdx: Number(msg.resumeQuestionIdx) || 15
                 });
                 return;
             } else if (msg.type === 'AUDIO_BREAK_ANSWERED' && msg.player) {
@@ -383,7 +388,7 @@
                 }
                 return;
             } else if (msg.type === 'END_AUDIO_BREAK') {
-                if (!msg.breakId || msg.breakId === this.online.audioBreakId) this.restoreOnlineAudioBreak?.();
+                if (!msg.breakId || msg.breakId === this.online.audioBreakId) this.restoreOnlineAudioBreak?.(Number(msg.resumeQuestionIdx) || 15);
                 return;
             }
         
@@ -405,6 +410,7 @@
                 }
             } else if (msg.type === 'ROOM_STATE') {
                 const incomingRound = Number(msg.round) || 1;
+                this.online.audioBreakUsed = msg.audioBreakUsed === true;
                 const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
                 this.online.gameType = incomingGameType;
                 if (msg.audioBreak?.active !== true) {
@@ -416,6 +422,7 @@
                 if (isNewRound) {
                     this.hideOnlineCountdown();
                     this.online.round = incomingRound;
+                    this.online.audioBreakUsed = msg.audioBreakUsed === true;
                     this.online.finishHandled = false;
                     this.online.startedMatchKey = null;
                     this.online.failedMatchKey = null;
@@ -461,7 +468,7 @@
                     return;
                 }
                 if (this.online.audioBreakActive && !msg.audioBreak?.active) {
-                    this.restoreOnlineAudioBreak?.();
+                    this.restoreOnlineAudioBreak?.(Number(msg.currentQuestionIdx) > this.currentQuestionIdx ? Number(msg.currentQuestionIdx) : 15);
                     this.persistAppState();
                     return;
                 }
@@ -545,6 +552,7 @@
             } else if (msg.type === 'START_GAME' && Array.isArray(msg.questionIds) && this.online.status !== 'finished') {
                 const incomingGameType = msg.gameType === 'audio' ? 'audio' : 'classic';
                 this.online.gameType = incomingGameType;
+                this.online.audioBreakUsed = false;
                 this.online.teamsEnabled = incomingGameType === 'audio' && msg.teamsEnabled === true;
                 this.online.teamCount = this.online.teamsEnabled ? 2 : 0;
                 if (this.online.teamsEnabled && msg.teamAssignments && typeof msg.teamAssignments === 'object') {
@@ -617,6 +625,7 @@
             }
         
             this.hideOnlineCountdown();
+            this.gameMode = 'classic';
             this.online.status = 'playing';
             this.online.finishHandled = false;
             this.online.advanceRequestInFlight = false;

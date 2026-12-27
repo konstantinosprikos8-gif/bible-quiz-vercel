@@ -62,6 +62,8 @@ export async function handler(event) {
             timeLimit: 25,
             difficulty: 'all',
             category: 'all',
+            audioBreakUsed: false,
+            audioBreak: null,
             createdAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp()
           });
@@ -159,6 +161,8 @@ export async function handler(event) {
           countdownUntil: 0,
           questionIds: [],
           currentQuestionIdx: 0,
+          audioBreakUsed: false,
+          audioBreak: null,
           updatedAt: FieldValue.serverTimestamp()
         };
         for (const uid of Object.keys(freshRoom.players || {})) {
@@ -354,6 +358,8 @@ export async function handler(event) {
           }
           const allowedCategories = ['all', 'Βιβλικά Πρόσωπα', 'Βιβλία & Προφητείες', 'Γεγονότα & Θαύματα', 'Γεωγραφία & Ιστορία', 'Παραβολές & Διδασκαλίες του Ιησού', 'Βιβλικές Αρχές & Χριστιανική Ζωή', 'Βιβλικά Εδάφια & Αναφορές'];
           roomUpdate.status = 'playing';
+          roomUpdate.audioBreakUsed = false;
+          roomUpdate.audioBreak = null;
           roomUpdate.gameType = payload.gameType === 'audio' ? 'audio' : 'classic';
           roomUpdate.questionIds = questionIds;
           roomUpdate.currentQuestionIdx = 0;
@@ -391,12 +397,19 @@ export async function handler(event) {
         // A host may start a short, individually scored audio mini-round during a classic match.
         // Each participant plays the shared clue on their own device and submits their own answer.
         if (payload.type === 'START_AUDIO_BREAK') {
-          if (freshRoom.status !== 'playing' || (freshRoom.gameType || 'classic') !== 'classic' || freshRoom.audioBreak?.active) {
+          if (freshRoom.status !== 'playing' || (freshRoom.gameType || 'classic') !== 'classic' || freshRoom.audioBreak?.active || freshRoom.audioBreakUsed === true) {
             const e = new Error('Ο ηχητικός γύρος μπορεί να ξεκινήσει μόνο κατά τη διάρκεια ενεργού κανονικού αγώνα.');
             e.statusCode = 409;
             throw e;
           }
           const validAudioIds = new Set(['34', '32', '27', '22', '21', '17', '11', '2', '15', '13', '8', '35', '25', '5']);
+          const totalMainQuestions = Array.isArray(freshRoom.questionIds) ? freshRoom.questionIds.length : 0;
+          const resumeQuestionIdx = Number(payload.resumeQuestionIdx);
+          if (totalMainQuestions <= 15 || currentIdx !== 14 || !Number.isInteger(resumeQuestionIdx) || resumeQuestionIdx !== 15) {
+            const e = new Error('Ο ηχητικός γύρος ενεργοποιείται αυτόματα μετά την ολοκλήρωση της 15ης ερώτησης σε αγώνα με τουλάχιστον 16 ερωτήσεις.');
+            e.statusCode = 409;
+            throw e;
+          }
           const questionIds = Array.isArray(payload.questionIds)
             ? payload.questionIds.slice(0, 5).map(value => String(value).slice(0, 40))
             : [];
@@ -417,13 +430,20 @@ export async function handler(event) {
             e.statusCode = 409;
             throw e;
           }
+          if (activeEntries.some(([, member]) => Number(member?.answeredQIdx ?? -1) !== currentIdx)) {
+            const e = new Error('Ο ηχητικός γύρος ξεκινά μόνο αφού απαντήσουν όλοι οι ενεργοί παίκτες στην 15η ερώτηση.');
+            e.statusCode = 409;
+            throw e;
+          }
           const breakId = String(payload.breakId || eventId).slice(0, 100);
+          roomUpdate.audioBreakUsed = true;
           roomUpdate.audioBreak = {
             active: true,
             breakId,
             questionIds,
             currentQuestionIdx: 0,
             timeLimit: 25,
+            resumeQuestionIdx,
             scoring: 'individual',
             startedAt: Date.now()
           };
@@ -434,6 +454,7 @@ export async function handler(event) {
           payload.questionIds = questionIds;
           payload.currentQuestionIdx = 0;
           payload.timeLimit = 25;
+          payload.resumeQuestionIdx = resumeQuestionIdx;
           payload.scoring = 'individual';
         }
 
@@ -508,7 +529,9 @@ export async function handler(event) {
             roomUpdate['audioBreak.currentQuestionIdx'] = requestedIdx;
             payload.qIdx = requestedIdx;
           } else {
+            roomUpdate.currentQuestionIdx = Math.max(15, Math.min((Array.isArray(freshRoom.questionIds) ? freshRoom.questionIds.length - 1 : 15), Number(audioBreak.resumeQuestionIdx) || 15));
             roomUpdate.audioBreak = null;
+            payload.resumeQuestionIdx = roomUpdate.currentQuestionIdx;
             for (const uid of Object.keys(freshRoom.players || {})) {
               roomUpdate[`players.${uid}.audioBreakAnsweredQIdx`] = -1;
             }
@@ -625,6 +648,7 @@ export async function handler(event) {
           safePayload.breakId = String(payload.breakId || '');
           safePayload.questionIds = Array.isArray(payload.questionIds) ? payload.questionIds.slice(0, 5) : [];
           safePayload.currentQuestionIdx = 0;
+          safePayload.resumeQuestionIdx = Math.max(15, Number(payload.resumeQuestionIdx) || 15);
           safePayload.timeLimit = 25;
           safePayload.scoring = 'individual';
         }
@@ -636,7 +660,10 @@ export async function handler(event) {
           safePayload.breakId = String(payload.breakId || '');
           safePayload.qIdx = Math.max(0, Math.min(4, Number(payload.qIdx) || 0));
         }
-        if (payload.type === 'END_AUDIO_BREAK') safePayload.breakId = String(payload.breakId || '');
+        if (payload.type === 'END_AUDIO_BREAK') {
+          safePayload.breakId = String(payload.breakId || '');
+          safePayload.resumeQuestionIdx = Math.max(15, Number(payload.resumeQuestionIdx) || 15);
+        }
 
         tx.update(ref, roomUpdate);
         tx.create(eventRef, safePayload);
