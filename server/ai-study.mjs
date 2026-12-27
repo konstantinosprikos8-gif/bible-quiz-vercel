@@ -179,7 +179,11 @@ async function callNvidia(messages, maxTokens = 900) {
     if (upstream.status === 202) {
       const requestId = cleanText(
         payload?.requestId || payload?.request_id || payload?.id ||
-        upstream.headers?.get?.('nvidia-request-id') || upstream.headers?.get?.('request-id') || upstream.headers?.get?.('x-request-id'),
+        // NVIDIA hosted inference commonly returns an empty 202 JSON body and
+        // carries the polling UUID in the NVCF-REQID response header.
+        upstream.headers?.get?.('NVCF-REQID') || upstream.headers?.get?.('nvcf-reqid') ||
+        upstream.headers?.get?.('nvidia-request-id') || upstream.headers?.get?.('request-id') ||
+        upstream.headers?.get?.('x-request-id'),
         36
       );
       if (!requestId) {

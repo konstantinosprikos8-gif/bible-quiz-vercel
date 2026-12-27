@@ -4,7 +4,7 @@
     if (!window.BibleQuizApp) throw new Error('BibleQuizApp core must load before the audio-round module.');
 
     const QUESTION_TIME_SECONDS = 25;
-    const AUDIO_ASSET_VERSION = '1.8.1';
+    const AUDIO_ASSET_VERSION = '1.8.2';
     const AUDIO_BREAK_CORRECT_POINTS = 50;
     const STANDALONE_AUDIO_CORRECT_POINTS = 10;
 

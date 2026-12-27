@@ -31,7 +31,7 @@ assert.ok(audio.includes('Only the room host can start the shared audio round.')
 assert.ok(audio.includes('captureOnlineAudioBreakState()') && audio.includes('restoreOnlineAudioBreak(resumeQuestionIdx = null)'), 'The classic question must pause and resume.');
 assert.ok(audio.includes("type: 'START_AUDIO_BREAK'") && audio.includes("type: 'AUDIO_BREAK_ANSWERED'"), 'Start and answer events must be sent to the shared room.');
 assert.ok(audio.includes("type: 'NEXT_AUDIO_BREAK_QUESTION'") && audio.includes("type: 'END_AUDIO_BREAK'"), 'The host must advance and end the mini-round.');
-assert.ok(audio.includes("const AUDIO_ASSET_VERSION = '1.8.1'"), 'MP3 URLs must be versioned to avoid stale cached audio.');
+assert.ok(audio.includes("const AUDIO_ASSET_VERSION = '1.8.2'"), 'MP3 URLs must be versioned to avoid stale cached audio.');
 assert.ok(audio.includes('audio.onerror = () =>') && audio.includes('audio-quiz-open-link'), 'MP3 failures must expose a retry/direct-open fallback.');
 assert.ok(audio.includes('audio.volume = 1') && audio.includes('audio.muted = false') && audio.includes('await result'), 'Playback must explicitly unmute and await the media play promise.');
 assert.ok(audio.includes("scoring: 'individual'"), 'The break must be individually scored.');
@@ -68,7 +68,7 @@ for (const q of questions) {
 }
 assert.ok(sw.includes('bible-quiz-shell-v28'), 'The service-worker cache must be bumped for the updated game controls.');
 for (const asset of ['/assets/js/firebase-bridge.v1.js', '/assets/js/app/core.v2.js', '/assets/js/app/gameplay.v2.js', '/assets/js/app/multiplayer.v2.js', '/assets/js/app/audio-quiz.v1.js']) {
-  assert.ok(html.includes(`${asset}?v=1.8.1`) && sw.includes(`${asset}?v=1.8.1`), `Changed immutable asset must be versioned in the page and service worker: ${asset}`);
+  assert.ok(html.includes(`${asset}?v=1.8.2`) && sw.includes(`${asset}?v=1.8.2`), `Changed immutable asset must be versioned in the page and service worker: ${asset}`);
 }
 
 console.log('Audio round checks passed: visible toolbar control, 5-question solo/local/online break, 14 clips with exactly 4 unique choices each, touch-friendly controls, mobile audio fallback and synchronized game resume.');

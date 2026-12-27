@@ -16,8 +16,10 @@ const fakeFetch = async (url, options = {}) => {
     return {
       status: 202,
       ok: false,
-      headers: { get: () => null },
-      json: async () => ({ requestId: 'test-request-123' })
+      headers: { get: name => String(name).toLowerCase() === 'nvcf-reqid' ? 'test-request-123' : null },
+      // NVIDIA documents an empty JSON body for 202; requestId is supplied
+      // in the NVCF-REQID response header.
+      json: async () => ({})
     };
   }
   pollIndex += 1;
@@ -57,7 +59,7 @@ vm.runInNewContext(functionSource, context, { filename: 'ai-study-callNvidia-tes
 const result = await context.callNvidiaForTest([{ role: 'user', content: 'Γεια' }], 300);
 assert.equal(result, 'Δοκιμαστική απάντηση');
 assert.equal(requests.length, 3, 'A 202 response must be polled until the completion payload arrives.');
-assert.ok(requests[1].url.includes('/v1/status/test-request-123'));
+assert.ok(requests[1].url.includes('/v1/status/test-request-123'), 'The NVCF-REQID header must be used for polling.');
 assert.equal(requests[1].options.method, 'GET');
 const postBody = JSON.parse(requests[0].options.body);
 assert.deepEqual(postBody.chat_template_kwargs, { enable_thinking: false });
