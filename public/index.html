@@ -27,8 +27,8 @@
     <meta name="twitter:title" content="Βιβλικό Κουίζ Γνώσεων">
     <meta name="twitter:description" content="Καθημερινές βιβλικές προκλήσεις, προσωπική μελέτη και παιχνίδι με φίλους.">
     <meta name="twitter:image" content="https://bible-quiz-vercel.vercel.app/social/bible-quiz-share.v2.png">
-    <link rel="preload" href="/assets/css/app.v5.css?v=2.0.3" as="style">
-    <link rel="stylesheet" href="/assets/css/app.v5.css?v=2.0.3">
+    <link rel="preload" href="/assets/css/app.v6.css?v=2.1.0" as="style">
+    <link rel="stylesheet" href="/assets/css/app.v6.css?v=2.1.0">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -174,6 +174,22 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Γρήγορη πρόσβαση στις αγαπημένες εμπειρίες -->
+            <nav class="bq-quick-links" aria-label="Γρήγορη πρόσβαση">
+                <button type="button" class="bq-quick-link" onclick="app.openMysteryMode()">
+                    <span class="bq-quick-link-icon" aria-hidden="true">🔎</span>
+                    <span><strong>Μυστική Ταυτότητα</strong><small>Ανακάλυψε το βιβλικό πρόσωπο</small></span>
+                </button>
+                <button type="button" class="bq-quick-link" onclick="app.openPalermoMode()">
+                    <span class="bq-quick-link-icon" aria-hidden="true">🎭</span>
+                    <span><strong>Βιβλικό Παλέρμο</strong><small>Στρατηγική και ομαδικό παιχνίδι</small></span>
+                </button>
+                <button type="button" class="bq-quick-link" onclick="app.openPersonalStudy()">
+                    <span class="bq-quick-link-icon" aria-hidden="true">📖</span>
+                    <span><strong>Προσωπική Μελέτη</strong><small>Επανάλαβε όσα έμαθες</small></span>
+                </button>
+            </nav>
 
             <!-- Καθημερινή Πρόκληση & Επιτεύγματα -->
             <section class="grid grid-cols-1 lg:grid-cols-[1.12fr_.88fr] gap-4" aria-label="Καθημερινή πρόκληση και επιτεύγματα">
@@ -1099,9 +1115,9 @@
     <script src="/assets/js/app/audio-quiz-data.v1.js" defer></script>
     <script src="/assets/js/app/audio-quiz.v1.js?v=2.0.1" defer></script>
     <script src="/assets/js/app/telemetry.v1.js?v=2.0.1" defer></script>
-                <script src="/assets/js/app/special-mode-data.v1.js?v=2.0.3" defer></script>
-                <script src="/assets/js/app/palermo-extra-roles.v1.js?v=2.0.3" defer></script>
-                <script src="/assets/js/app/special-modes.v1.js?v=2.0.3" defer></script>
+                <script src="/assets/js/app/special-mode-data.v1.js?v=2.1.0" defer></script>
+                <script src="/assets/js/app/palermo-extra-roles.v1.js?v=2.1.0" defer></script>
+                <script src="/assets/js/app/special-modes.v1.js?v=2.1.0" defer></script>
     <script src="/assets/js/app/bootstrap.v2.js" defer></script>
 
     <!-- PWA ενεργοποιείται μετά την εκκίνηση της εφαρμογής -->

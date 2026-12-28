@@ -10,7 +10,7 @@ for (const name of ['disciples','luke','paul','cain','ahab','delilah','judas','d
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 assert.deepEqual([...new Set(duplicates)], [], 'Static HTML ids must be unique.');
-const css = fs.readFileSync('public/assets/css/app.v5.css', 'utf8');
+const css = fs.readFileSync('public/assets/css/app.v6.css', 'utf8');
 for (const match of css.matchAll(/url\(["']?(\/images\/[^"')]+)["']?\)/g)) {
   assert.ok(fs.existsSync(`public${match[1]}`), `Missing CSS artwork: ${match[1]}`);
 }

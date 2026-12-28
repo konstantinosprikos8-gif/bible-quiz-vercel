@@ -18,6 +18,6 @@ assert.ok(audio.includes('questions: Array.isArray(options.questions) && options
 assert.ok(audio.includes('state.midGameBreak && !state.online'), 'Completing the solo audio round must resume the regular solo quiz.');
 assert.ok(audio.includes('this.soloPlayer.score = (Number(this.soloPlayer.score) || 0) + points'), 'Solo audio points must be added to the personal game score.');
 assert.ok(gameplay.includes('this.refreshInGameAudioBreakControl?.()'), 'The solo audio control must refresh when the active game renders.');
-assert.ok(sw.includes('bible-quiz-shell-v32'), 'The service-worker cache must be bumped for the new solo audio control.');
+assert.ok(sw.includes('bible-quiz-shell-v39'), 'The service-worker cache must be bumped for the new solo audio control.');
 
 console.log('Solo audio mini-round checks passed: active-game button, five random clues, paused/resumed solo game, and personal scoring.');
