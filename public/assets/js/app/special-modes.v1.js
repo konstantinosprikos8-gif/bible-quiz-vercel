@@ -410,6 +410,9 @@
     if (selected.size > names.length) throw new Error(`Επίλεξες ${selected.size} ειδικούς ρόλους αλλά έχεις ${names.length} παίκτες. Πρόσθεσε παίκτες ή αφαίρεσε ρόλους.`);
     const roleIds = [...selected];
     while (roleIds.length < names.length) roleIds.push('disciple');
+    const evilCount = roleIds.filter(roleId => ROLE_INFO[roleId]?.team === 'evil').length;
+    const goodCount = roleIds.filter(roleId => ROLE_INFO[roleId]?.team === 'good').length;
+    if (evilCount >= goodCount) throw new Error('Οι κακοί είναι ισάριθμοι ή περισσότεροι από τους καλούς στην αρχή. Αφαίρεσε έναν κακό ρόλο ή πρόσθεσε παίκτες.');
     const players = shuffled(names).map((name, index) => ({ id: `palermo-${index}-${Math.random().toString(36).slice(2, 6)}`, name, alive: true, score: 0, ready: false }));
     const roles = shuffled(roleIds);
     players.forEach((player, index) => {
@@ -427,6 +430,7 @@
       if (actor && byRole[other]) actor.knownKillers = [byRole[other]];
     }
     const paul = players.find(player => player.roleId === 'paul');
+    players.forEach(player => { player.hasPaulInGame = !!paul; });
     if (paul && byRole.cain) paul.knownKillers = [byRole.cain];
     const delilah = players.find(player => player.roleId === 'delilah');
     if (delilah) delilah.knownKillers = [byRole.cain, byRole.ahab].filter(Boolean);
@@ -461,9 +465,14 @@
 
   proto.showPalermoRules = function () {
     const state = this.specialGame;
-    if (state?.tab === 'local' && !state.local && document.querySelector('[data-palermo-role]')) state.selectedRoles = this.readSelectedPalermoRoles();
+    if (!state?.local && !state?.room?.palermo?.phase && document.querySelector('[data-palermo-role]')) state.selectedRoles = this.readSelectedPalermoRoles();
     const root = document.getElementById('palermo-root');
     if (!root) return;
+    const hasPaulInGame = state?.local
+      ? state.local.players.some(player => player.roleId === 'paul')
+      : state?.room?.palermo?.phase && state.room.palermo.phase !== 'lobby'
+        ? state.room.palermo.hasPaulInGame
+        : (state?.selectedRoles || []).includes('paul');
     if (state) { state.roleGuideReturn = state.local ? 'local-game' : state.room ? 'online-game' : 'setup'; state.roleGuideOpen = true; }
     const groups = [
       { title: '📖 Ομάδα καλών', ids: ['disciple','luke','paul','abigail','mordecai','aquila','priscilla','david','jonathan','judas'] },
@@ -473,12 +482,20 @@
     const cards = groups.map(group => `<section class="space-y-3"><h4 class="text-lg font-black text-slate-900">${group.title}</h4><div class="grid md:grid-cols-2 gap-3">${group.ids.map(id => {
       const role = ROLE_INFO[id];
       if (!role) return '';
-      const instructions = role.instructions || role.description || '';
+      const guideRole = { ...role };
+      if (!hasPaulInGame && id === 'cain') {
+        guideRole.description = 'Γνωρίζεις τον Αχαάβ και συνεργάζεστε για να απομακρύνετε τους καλούς.';
+        guideRole.instructions = 'Γνωρίζεις τον Αχαάβ και εκείνος γνωρίζει εσένα. Κάθε νύχτα επιλέγετε τον ίδιο στόχο.';
+      } else if (!hasPaulInGame && id === 'ahab') {
+        guideRole.description = 'Γνωρίζεις τον Κάιν και συνεργάζεστε για να απομακρύνετε τους καλούς.';
+        guideRole.instructions = 'Γνωρίζεις τον Κάιν και εκείνος γνωρίζει εσένα. Κάθε νύχτα επιλέγετε τον ίδιο στόχο.';
+      }
+      const instructions = guideRole.instructions || guideRole.description || '';
       const win = role.winCondition || 'Κερδίζεις σύμφωνα με τον στόχο της ομάδας σου.';
       const known = role.knowsAtStart ? `<p class="mt-2 text-xs font-bold text-indigo-800">Γνωρίζεις από την αρχή: ${html(role.knowsAtStart)}.</p>` : '';
-      return `<article class="special-role-guide-card">${roleCard({ ...role, roleId: id }, '')}<div class="special-role-guide-details"><div><strong>Τι κάνεις;</strong><p>${html(instructions)}</p></div>${known}<div><strong>Πώς κερδίζεις;</strong><p>${html(win)}</p></div><div class="special-role-reference-note">📖 Βιβλική αναφορά: ${html(role.reference || '—')}<br><span>Η αναφορά αφορά το βιβλικό πρόσωπο. Η ειδική ικανότητα είναι κανόνας του παιχνιδιού.</span></div></div></article>`;
+      return `<article class="special-role-guide-card">${roleCard({ ...guideRole, roleId: id }, '')}<div class="special-role-guide-details"><div><strong>Τι κάνεις;</strong><p>${html(instructions)}</p></div>${known}<div><strong>Πώς κερδίζεις;</strong><p>${html(win)}</p></div><div class="special-role-reference-note">📖 Βιβλική αναφορά: ${html(role.reference || '—')}<br><span>Η αναφορά αφορά το βιβλικό πρόσωπο. Η ειδική ικανότητα είναι κανόνας του παιχνιδιού.</span></div></div></article>`;
     }).join('')}</div></section>`).join('');
-    root.innerHTML = `<div class="special-panel space-y-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-2xl font-black">📖 Οδηγός ρόλων — Βιβλικό Παλέρμο</h3><p class="text-sm text-slate-600 mt-1">Δες ποια ομάδα έχει κάθε χαρακτήρας, τι γνωρίζει, πότε ενεργεί και ποιος είναι ο στόχος του.</p></div><button type="button" onclick="app.closePalermoRules()" class="special-secondary-button">← Επιστροφή στην παρτίδα</button></div><div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950"><strong>Βασικοί κανόνες:</strong> Η πρώτη νύχτα είναι μόνο για γνωριμία: ο Παύλος ο Αστυνομικός ανοίγει τα μάτια και ο Κάιν σηκώνει και κατεβάζει το χέρι. Δεν γίνονται αποχωρήσεις ή άλλες ικανότητες. Μετά την ψηφοφορία της 1ης μέρας ξεκινά η νύχτα 2. Την ημέρα συζητάτε και ψηφίζετε από τις συσκευές σας· μπορείτε να αλλάξετε ψήφο όσο η ψηφοφορία παραμένει ανοιχτή, και σε ισοπαλία γίνεται επαναψηφοφορία ανάμεσα στους ισόπαλους.</div>${cards}<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">Οι περιγραφές των ρόλων ακολουθούν τους βασικούς μηχανισμούς του Παλέρμο. Οι βιβλικές παραπομπές εξηγούν το πρόσωπο που εμπνέει τον ρόλο· οι ικανότητες και οι συνθήκες νίκης είναι κανόνες του παιχνιδιού.</div><button type="button" onclick="app.closePalermoRules()" class="special-primary-button">Επιστροφή στην παρτίδα</button></div>`;
+    root.innerHTML = `<div class="special-panel space-y-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-2xl font-black">📖 Οδηγός ρόλων — Βιβλικό Παλέρμο</h3><p class="text-sm text-slate-600 mt-1">Δες ποια ομάδα έχει κάθε χαρακτήρας, τι γνωρίζει, πότε ενεργεί και ποιος είναι ο στόχος του.</p></div><button type="button" onclick="app.closePalermoRules()" class="special-secondary-button">← Επιστροφή στην παρτίδα</button></div><div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950"><strong>Βασικοί κανόνες:</strong> Η πρώτη νύχτα είναι μόνο για γνωριμία: ${hasPaulInGame ? 'ο Παύλος ο Αστυνομικός ανοίγει τα μάτια και ο Κάιν σηκώνει και κατεβάζει το χέρι.' : 'ο Κάιν και ο Αχαάβ ανοίγουν τα μάτια και αναγνωρίζονται μεταξύ τους.'} Δεν γίνονται αποχωρήσεις ή άλλες ικανότητες. Μετά την ψηφοφορία της 1ης μέρας ξεκινά η νύχτα 2. Την ημέρα συζητάτε και ψηφίζετε από τις συσκευές σας· μπορείτε να αλλάξετε ψήφο όσο η ψηφοφορία παραμένει ανοιχτή, και σε ισοπαλία γίνεται επαναψηφοφορία ανάμεσα στους ισόπαλους.</div>${cards}<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">Οι περιγραφές των ρόλων ακολουθούν τους βασικούς μηχανισμούς του Παλέρμο. Οι βιβλικές παραπομπές εξηγούν το πρόσωπο που εμπνέει τον ρόλο· οι ικανότητες και οι συνθήκες νίκης είναι κανόνες του παιχνιδιού.</div><button type="button" onclick="app.closePalermoRules()" class="special-primary-button">Επιστροφή στην παρτίδα</button></div>`;
   };
 
   proto.closePalermoRules = function () {
@@ -494,7 +511,15 @@
     const known = (player.knownKillers || []).map(id => this.specialGame.local.players.find(other => other.id === id)?.name).filter(Boolean);
     const partner = player.partnerId || player.friendId;
     const partnerName = partner ? this.specialGame.local.players.find(other => other.id === partner)?.name : '';
-    return { ...info, roleId: player.roleId, known, partnerName, partnerLabel: player.partnerId ? 'Ερωτευμένοι' : player.friendId ? 'Πιστοί φίλοι' : '', hasDefected: player.hasDefected, abilityUsed: player.abilityUsed };
+    const role = { ...info, roleId: player.roleId, known, partnerName, partnerLabel: player.partnerId ? 'Ερωτευμένοι' : player.friendId ? 'Πιστοί φίλοι' : '', hasDefected: player.hasDefected, abilityUsed: player.abilityUsed };
+    if (!player.hasPaulInGame && player.roleId === 'cain') {
+      role.description = 'Γνωρίζεις τον Αχαάβ και συνεργάζεστε για να απομακρύνετε τους καλούς.';
+      role.instructions = 'Γνωρίζεις τον Αχαάβ και εκείνος γνωρίζει εσένα. Κάθε νύχτα επιλέγετε τον ίδιο στόχο.';
+    } else if (!player.hasPaulInGame && player.roleId === 'ahab') {
+      role.description = 'Γνωρίζεις τον Κάιν και συνεργάζεστε για να απομακρύνετε τους καλούς.';
+      role.instructions = 'Γνωρίζεις τον Κάιν και εκείνος γνωρίζει εσένα. Κάθε νύχτα επιλέγετε τον ίδιο στόχο.';
+    }
+    return role;
   };
 
   proto.alivePalermoLocalPlayers = function () {
@@ -610,7 +635,8 @@
       return;
     }
     if (game.phase === 'recognition') {
-      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΠΡΩΤΗ ΝΥΧΤΑ ΣΤΗΝ ΙΕΡΟΥΣΑΛΗΜ · ΓΝΩΡΙΜΙΑ</div><h3 class="text-2xl font-black mt-1">Κανείς δεν ενεργεί ακόμη</h3></div><div class="special-round-badge">Χωρίς αποχώρηση</div></div><div class="special-panel space-y-4"><p class="text-sm text-slate-700">Όλοι κλείνουν τα μάτια. Ο Κάιν και ο Αχαάβ ανοίγουν και αναγνωρίζονται μεταξύ τους. Ο Παύλος ο Αστυνομικός ανοίγει τα μάτια· ο Κάιν σηκώνει και κατεβάζει το χέρι ώστε να τον αναγνωρίσει.</p><div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950">Κανείς άλλος δεν ανοίγει τα μάτια. Αυτή τη νύχτα δεν γίνονται δολοφονίες, προστασίες, έρευνες ή άλλες ικανότητες. Οι γνωριμίες και οι αρχικές πληροφορίες υπάρχουν στις κάρτες ρόλων.</div><button type="button" onclick="app.continueLocalPalermoRecognition()" class="special-primary-button w-full">☀️ Ξεκίνα την 1η μέρα</button></div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
+      const hasPolice = game.players.some(player => player.roleId === 'paul');
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-amber-100">ΠΡΩΤΗ ΝΥΧΤΑ ΣΤΗΝ ΙΕΡΟΥΣΑΛΗΜ · ΓΝΩΡΙΜΙΑ</div><h3 class="text-2xl font-black mt-1">Κανείς δεν ενεργεί ακόμη</h3></div><div class="special-round-badge">Χωρίς αποχώρηση</div></div><div class="special-panel space-y-4"><p class="text-sm text-slate-700">Όλοι κλείνουν τα μάτια. Ο Κάιν και ο Αχαάβ ανοίγουν και αναγνωρίζονται μεταξύ τους. ${hasPolice ? 'Ο Παύλος ο Αστυνομικός ανοίγει τα μάτια· ο Κάιν σηκώνει και κατεβάζει το χέρι ώστε να τον αναγνωρίσει.' : ''}</p><div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950">Κανείς άλλος δεν ανοίγει τα μάτια. Αυτή τη νύχτα δεν γίνονται δολοφονίες, προστασίες, έρευνες ή άλλες ικανότητες. Οι γνωριμίες και οι αρχικές πληροφορίες υπάρχουν στις κάρτες ρόλων.</div><button type="button" onclick="app.continueLocalPalermoRecognition()" class="special-primary-button w-full">☀️ Ξεκίνα την 1η μέρα</button></div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
       return;
     }
     if (game.phase === 'night') {
@@ -628,7 +654,9 @@
         const instruction = step.kind === 'kill' ? 'Επίλεξε στόχο. Ο Κάιν και ο Αχαάβ βλέπουν ο ένας τον άλλο στην κάρτα τους και επιλέγουν κρυφά από τη συσκευή.' : step.kind === 'protect' ? 'Επίλεξε έναν ζωντανό παίκτη που θέλεις να προστατεύσεις από την επίθεση.' : 'Επίλεξε ζωντανό παίκτη με νυχτερινή ικανότητα για να την μπλοκάρεις απόψε.';
         actionContent = `<p class="text-sm text-slate-600">${html(instruction)}</p><div class="grid sm:grid-cols-2 gap-2">${targets.map(target => `<button type="button" onclick="app.submitLocalPalermoNightAction('${attr(step.kind)}','${attr(target.id)}')" class="special-option-button"><span>👤</span>${html(target.name)}</button>`).join('')}</div>`;
       }
-      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-indigo-100">ΠΕΦΤΕΙ Η ΝΥΧΤΑ ΣΤΗΝ ΙΕΡΟΥΣΑΛΗΜ · ${game.day}</div><h3 class="text-2xl font-black mt-1">Μυστική ενέργεια</h3></div><div class="special-round-badge">${game.nightStepIndex + 1}/${game.nightSteps.length}</div></div><div class="special-panel space-y-3"><div class="text-xs font-black text-indigo-700">ΔΩΣΕ ΤΗ ΣΥΣΚΕΥΗ ΣΤΟΝ</div><div class="text-2xl font-black">${html(actor?.name || 'Παίκτη')}</div><div class="text-lg font-extrabold text-slate-800">${html(step.title)}</div>${actionContent}</div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
+      const roleName = ROLE_INFO[actor?.roleId]?.title?.split(' — ')[0] || 'Ο παίκτης';
+      const nightCall = step.kind === 'kill' ? `${roleName}, άνοιξε τα μάτια και επίλεξε κρυφά στόχο.` : step.kind === 'protect' ? 'Λουκά, άνοιξε τα μάτια και επίλεξε ποιον θα προστατεύσεις.' : step.kind === 'block' ? 'Γιεζή, άνοιξε τα μάτια και επίλεξε ποια νυχτερινή ικανότητα θα μπλοκάρεις.' : step.kind === 'investigatePair' ? 'Μαροδοχαίε, άνοιξε τα μάτια και επίλεξε δύο παίκτες για μυστική σύγκριση.' : 'Ιωσήφ, άνοιξε τα μάτια και διάλεξε ποια πλευρά θα βοηθήσεις.';
+      root.innerHTML = `<div class="special-game-shell space-y-4"><div class="special-game-top"><div><div class="text-xs font-black uppercase tracking-widest text-indigo-100">ΠΕΦΤΕΙ Η ΝΥΧΤΑ ΣΤΗΝ ΙΕΡΟΥΣΑΛΗΜ · ${game.day}</div><h3 class="text-2xl font-black mt-1">Μυστική ενέργεια</h3></div><div class="special-round-badge">${game.nightStepIndex + 1}/${game.nightSteps.length}</div></div><div class="special-panel space-y-3"><div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950"><strong>Η νύχτα πέφτει ξανά στην Ιερουσαλήμ.</strong><p class="mt-1">Όλοι οι υπόλοιποι κλείνουν τα μάτια. ${html(nightCall)}</p></div><div class="text-xs font-black text-indigo-700">ΔΩΣΕ ΤΗ ΣΥΣΚΕΥΗ ΣΤΟΝ</div><div class="text-2xl font-black">${html(actor?.name || 'Παίκτη')}</div><div class="text-lg font-extrabold text-slate-800">${html(step.title)}</div>${actionContent}</div><button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος στην αρχική</button></div>`;
       return;
     }
     if (game.phase === 'private-result') {
@@ -925,6 +953,13 @@
       return;
     }
     const role = { ...ROLE_INFO[myRole.roleId], ...myRole, image: roleImage(myRole.roleId) };
+    if (!myRole.hasPaulInGame && myRole.roleId === 'cain') {
+      role.description = 'Γνωρίζεις τον Αχαάβ και συνεργάζεστε για να απομακρύνετε τους καλούς.';
+      role.instructions = 'Γνωρίζεις τον Αχαάβ και εκείνος γνωρίζει εσένα. Κάθε νύχτα επιλέγετε τον ίδιο στόχο.';
+    } else if (!myRole.hasPaulInGame && myRole.roleId === 'ahab') {
+      role.description = 'Γνωρίζεις τον Κάιν και συνεργάζεστε για να απομακρύνετε τους καλούς.';
+      role.instructions = 'Γνωρίζεις τον Κάιν και εκείνος γνωρίζει εσένα. Κάθε νύχτα επιλέγετε τον ίδιο στόχο.';
+    }
     const aliveOthers = players.filter(player => player.alive && player.id !== state.myId).sort((a, b) => a.name.localeCompare(b.name, 'el'));
     const notification = myRole.investigatorResult && Number(myRole.investigatorResult.day) === Number(game.day) ? `<div class="special-private-message"><strong>${html(myRole.investigatorResult.title)}</strong><p>${html(myRole.investigatorResult.message)}</p></div>` : '';
     const voteTallyMarkup = (tally = []) => tally.length ? `<div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1"><div class="text-xs font-black text-slate-500">ΚΑΤΑΝΟΜΗ ΨΗΦΩΝ</div>${tally.map(item => `<div class="special-score-row"><span>${html(item.name)}</span><strong>${Number(item.votes) || 0} ${(Number(item.votes) || 0) === 1 ? 'ψήφος' : 'ψήφοι'}</strong></div>`).join('')}</div>` : '';
@@ -938,10 +973,10 @@
       const recognitionInstruction = myRole.roleId === 'paul'
         ? 'Παύλο, άνοιξε τα μάτια. Ο Κάιν σηκώνει το χέρι για να τον αναγνωρίσεις και μετά το κατεβάζει. Κλείσε ξανά τα μάτια.'
         : myRole.roleId === 'cain'
-          ? 'Κάιν και Αχαάβ, ανοίξτε τα μάτια και αναγνωριστείτε. Ο Παύλος ο Αστυνομικός ανοίγει επίσης τα μάτια· σήκωσε το χέρι ώστε να σε αναγνωρίσει και μετά κατέβασέ το.'
+          ? `Κάιν και Αχαάβ, ανοίξτε τα μάτια και αναγνωριστείτε.${myRole.hasPaulInGame ? ' Ο Παύλος ο Αστυνομικός ανοίγει επίσης τα μάτια· σήκωσε το χέρι ώστε να σε αναγνωρίσει και μετά κατέβασέ το.' : ''}`
           : myRole.roleId === 'ahab'
-            ? 'Κάιν και Αχαάβ, ανοίξτε τα μάτια και αναγνωριστείτε. Ο Κάιν σηκώνει το χέρι για να τον αναγνωρίσει ο Παύλος και μετά το κατεβάζει.'
-            : 'Κλείσε τα μάτια και περίμενε. Ο Κάιν, ο Αχαάβ και ο Παύλος ο Αστυνομικός κάνουν μόνο τη γνωριμία τους.';
+            ? `Κάιν και Αχαάβ, ανοίξτε τα μάτια και αναγνωριστείτε.${myRole.hasPaulInGame ? ' Ο Κάιν σηκώνει το χέρι για να τον αναγνωρίσει ο Παύλος και μετά το κατεβάζει.' : ''}`
+            : 'Κλείσε τα μάτια και περίμενε. Οι δολοφόνοι αναγνωρίζονται μεταξύ τους. Δεν γίνονται άλλες ενέργειες.';
       content = content.replace(/<p class="mt-1">.*?<\/p>/, `<p class="mt-1">${html(recognitionInstruction)}</p>`);
     } else if (game.phase === 'night') {
       const oneTimeReady = !myRole.abilityUsed;
@@ -966,7 +1001,14 @@
         actionChoices = `<p class="text-sm text-slate-600">${html(description)}</p><div class="grid sm:grid-cols-2 gap-2">${targets.map(p => `<button onclick="app.submitPalermoOnlineNightAction('${attr(myRole.ability)}','${attr(p.id)}')" class="special-option-button"><span>👤</span>${html(p.name)}${p.id===state.myId?' · Εσύ':''}</button>`).join('') || '<p class="text-sm text-slate-500">Δεν υπάρχει διαθέσιμος στόχος.</p>'}</div>`;
       }
       const waiting = myRole.myAbilityBlocked ? 'Η νυχτερινή σου ικανότητα μπλοκαρίστηκε. Περίμενε να ξημερώσει.' : myRole.myActionSubmitted ? 'Η μυστική σου ενέργεια καταχωρίστηκε.' : !me?.alive ? 'Έχεις αποχωρήσει από την παρτίδα.' : myRole.abilityUsed ? 'Έχεις ήδη χρησιμοποιήσει τη μοναδική σου ικανότητα.' : 'Δεν έχεις νυχτερινή ενέργεια. Κλείσε τα μάτια και περίμενε να ολοκληρωθούν οι μυστικές ενέργειες.';
-      content = `${notification}<div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-xs text-indigo-900">🌙 Η πόλη κοιμάται. Οι μυστικές ενέργειες γίνονται ξεχωριστά σε κάθε συσκευή.</div>${canAct ? `<div class="font-black text-slate-900">${myRole.ability==='kill'?'🌑 Επιλογή στόχου δολοφόνων':myRole.ability==='protect'?'🛡️ Ποιον θα προστατεύσεις;':myRole.ability==='investigatePair'?'🔎 Σύγκρινε δύο παίκτες':myRole.ability==='block'?'🪙 Μπλόκαρε μία ικανότητα':'🌌 Επίλεξε πλευρά για το όνειρο'}</div>${actionChoices}` : `<p class="text-sm text-slate-600">${html(waiting)}</p>`}<p class="text-xs text-slate-500">Ολοκληρωμένες ενέργειες: ${Number(game.nightActionCount)||0}/${Number(game.nightRequiredCount)||0}</p>`;
+      const onlineNightCall = canAct
+        ? myRole.roleId === 'cain' || myRole.roleId === 'ahab' ? 'Κάιν και Αχαάβ, επιλέξτε κρυφά τον κοινό σας στόχο από τις συσκευές σας.'
+          : myRole.roleId === 'luke' ? 'Λουκά, επίλεξε από τη συσκευή σου ποιον θα προστατεύσεις.'
+            : myRole.roleId === 'mordecai' ? 'Μαροδοχαίε, διάλεξε δύο παίκτες για τη μυστική σύγκριση.'
+              : myRole.roleId === 'gehazi' ? 'Γιεζή, διάλεξε ποια νυχτερινή ικανότητα θα μπλοκάρεις.'
+                : 'Ιωσήφ, διάλεξε από τη συσκευή σου ποια πλευρά θα βοηθήσεις.'
+        : 'Οι παίκτες χωρίς ενεργή νυχτερινή ιδιότητα περιμένουν να ξημερώσει.';
+      content = `${notification}<div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-950"><strong>Πέφτει ξανά η νύχτα στην Ιερουσαλήμ.</strong><p class="mt-1">${html(onlineNightCall)}</p><p class="mt-1 text-xs">Οι μυστικές ενέργειες γίνονται ξεχωριστά σε κάθε συσκευή.</p></div>${canAct ? `<div class="font-black text-slate-900">${myRole.ability==='kill'?'🌑 Επιλογή στόχου δολοφόνων':myRole.ability==='protect'?'🛡️ Ποιον θα προστατεύσεις;':myRole.ability==='investigatePair'?'🔎 Σύγκρινε δύο παίκτες':myRole.ability==='block'?'🪙 Μπλόκαρε μία ικανότητα':'🌌 Επίλεξε πλευρά για το όνειρο'}</div>${actionChoices}` : `<p class="text-sm text-slate-600">${html(waiting)}</p>`}<p class="text-xs text-slate-500">Ολοκληρωμένες ενέργειες: ${Number(game.nightActionCount)||0}/${Number(game.nightRequiredCount)||0}</p>`;
       if (game.voteTally?.length || game.lastVoteEliminated?.length) content = `${voteRoleRevealMarkup(game.lastVoteEliminated)}${voteTallyMarkup(game.voteTally)}${content}`;
     } else if (game.phase === 'day') {
       const needsBonusVote = me?.alive && myRole.roleId === 'absalom' && !myRole.abilityUsed && !myRole.myBonusVoteSkipped;

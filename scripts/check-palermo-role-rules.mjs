@@ -35,7 +35,7 @@ assert.ok(ui.includes('palermoAbigailMediate')&&ui.includes('palermoBonusVote'))
 assert.ok(ui.includes('Κάιν και ο Αχαάβ γνωρίζονται ήδη από τις κάρτες τους'));
 assert.ok(fs.existsSync('public/images/roles/abigail.jpg')&&fs.existsSync('public/images/roles/mordecai.jpg')&&fs.existsSync('public/images/roles/gehazi.jpg')&&fs.existsSync('public/images/roles/absalom.jpg')&&fs.existsSync('public/images/roles/joseph-dream.jpg'));
 assert.ok(ui.includes('Η Ιεζάβελ — Τρέλα πέτυχε τον στόχο της!'));
-assert.ok(sw.includes('bible-quiz-shell-v36')&&sw.includes('special-modes.v1.js?v=2.0.7')&&sw.includes('palermo-extra-roles.v1.js?v=2.0.7'));
+assert.ok(sw.includes('bible-quiz-shell-v38')&&sw.includes('special-modes.v1.js?v=2.0.9')&&sw.includes('palermo-extra-roles.v1.js?v=2.0.9'));
 assert.ok(ui.includes("game.phase = 'recognition'")&&ui.includes('submitPalermoRecognitionReady')&&ui.includes('Νύχτα γνωριμίας'), 'Both Palermo modes must show a first night with recognition only.');
 assert.ok(ui.includes('myRole.myVoteTargetId === p.id')&&ui.includes('Μπορείς να αλλάξεις την επιλογή σου'), 'Online votes must keep a stable selection and allow changes while open.');
 const server=fs.readFileSync('server/special-games.mjs','utf8');
@@ -46,7 +46,10 @@ assert.ok(server.includes('selfProtectionUsed')&&ui.includes('selfProtectionUsed
 assert.ok(server.includes('lastVoteEliminated')&&ui.includes('voteRoleRevealMarkup'), 'Vote results must reveal the eliminated player’s role.');
 assert.ok(server.includes("action === 'palermoRestart'")&&ui.includes('restartPalermoOnline')&&ui.includes('Παίξε με την ίδια ομάδα στο ίδιο δωμάτιο'), 'The host can restart the same room with the same players.');
 assert.ok(ui.includes('Ο Παύλος ο Αστυνομικός ανοίγει τα μάτια')&&ui.includes('Παύλο, άνοιξε τα μάτια'), 'The recognition night must describe the Police Officer and Cain hand signal.');
+assert.ok(ui.includes('myRole.hasPaulInGame')&&ui.includes('state.room.palermo.hasPaulInGame'), 'Paul-only recognition and guide instructions must depend on Paul being selected.');
+assert.ok(server.includes("hasPaulInGame: Object.values(room.privateRoles || {}).some(role => role?.roleId === 'paul')"), 'Online role guide must receive only the public presence of Paul, not other private roles.');
 assert.ok(ui.includes('ΠΕΦΤΕΙ Η ΝΥΧΤΑ ΣΤΗΝ ΙΕΡΟΥΣΑΛΗΜ')&&ui.includes('ΠΡΩΤΗ ΝΥΧΤΑ ΣΤΗΝ ΙΕΡΟΥΣΑΛΗΜ'), 'All Palermo night screens must use Jerusalem in the night caption.');
+assert.ok(ui.includes('Όλοι οι υπόλοιποι κλείνουν τα μάτια')&&ui.includes('Πέφτει ξανά η νύχτα στην Ιερουσαλήμ'), 'Every regular night must repeat the Jerusalem narration and call only the active role.');
 assert.ok(!ui.includes('ΒΙΒΛΙΚΟ ΠΑΛΕΡΜΟ · ΠΕΦΤΕΙ Η ΝΥΧΤΑ'), 'The old Palermo night caption must not remain.');
 assert.equal((ui.match(/Ο Παύλος ο Αστυνομικός ανοίγει τα μάτια/g) || []).length, 1, 'The single-device recognition instructions must describe Paul opening his eyes only once.');
 console.log('Palermo checks passed: roles, Jerusalem night captions, doctor self-protection, runoff voting, vote tally/role reveal, host restart and portraits.');

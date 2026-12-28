@@ -197,6 +197,7 @@ function safeRoomView(room, uid) {
     base.palermo = {
       phase: room.palermo?.phase || 'lobby',
       day: Number(room.palermo?.day) || 0,
+      hasPaulInGame: Object.values(room.privateRoles || {}).some(role => role?.roleId === 'paul'),
       message: clean(room.palermo?.message, 260),
       winner: room.palermo?.winner || null,
       independentWinners: Array.isArray(room.palermo?.independentWinners) ? room.palermo.independentWinners : [],
@@ -248,6 +249,7 @@ function safeRoomView(room, uid) {
         myActionSubmitted: !!room.palermo?.nightActions?.[uid] || blockedUid === uid,
         myAbilityBlocked: blockedUid === uid,
         myRecognitionReady: room.palermo?.recognitionReady?.[uid] === true,
+        hasPaulInGame: ['cain', 'ahab', 'paul'].includes(privateRole.roleId) && Object.values(room.privateRoles || {}).some(role => role?.roleId === 'paul'),
         mySelfProtectionUsed: privateRole.selfProtectionUsed === true,
         myVoteSubmitted: !!room.palermo?.votes?.[uid],
         myVoteTargetId: room.palermo?.votes?.[uid] || '',

@@ -37,6 +37,9 @@ export function buildPalermoRoleAssignments(playersMap, selectedRoleIds, roleDef
 
   const roleIds = [...selected];
   while (roleIds.length < playerIds.length) roleIds.push('disciple');
+  const evilCount = roleIds.filter(roleId => roleDefinitions[roleId]?.team === 'evil').length;
+  const goodCount = roleIds.filter(roleId => roleDefinitions[roleId]?.team === 'good').length;
+  if (evilCount >= goodCount) throw new Error('Οι κακοί είναι ισάριθμοι ή περισσότεροι από τους καλούς στην αρχή. Αφαίρεσε έναν κακό ρόλο ή πρόσθεσε παίκτες.');
   const shuffledIds = shuffled(playerIds);
   const shuffledRoles = shuffled(roleIds);
   const result = {};
@@ -52,6 +55,8 @@ export function buildPalermoRoleAssignments(playersMap, selectedRoleIds, roleDef
     };
   });
   const byRole = Object.fromEntries(Object.entries(result).map(([uid, data]) => [data.roleId, uid]));
+  const hasPaulInGame = !!byRole.paul;
+  Object.values(result).forEach(role => { role.hasPaulInGame = hasPaulInGame; });
   if (byRole.cain && byRole.ahab) {
     result[byRole.cain].knowsKillers = [byRole.ahab];
     result[byRole.ahab].knowsKillers = [byRole.cain];

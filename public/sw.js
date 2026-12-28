@@ -1,11 +1,11 @@
-const CACHE_NAME = 'bible-quiz-shell-v36';
+const CACHE_NAME = 'bible-quiz-shell-v38';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/favicon.v2.svg',
   '/firebase-config.js',
-  '/assets/css/app.v5.css?v=2.0.7',
+  '/assets/css/app.v5.css?v=2.0.9',
   '/assets/js/firebase-bridge-ready.v1.js',
   '/assets/js/firebase-bridge.v1.js?v=2.0.1',
   '/assets/js/question-bank.v2.js',
@@ -39,9 +39,9 @@ const APP_SHELL = [
   '/images/roles/joseph-dream.jpg',
   '/assets/js/app/audio-quiz.v1.js?v=2.0.1',
   '/assets/js/app/telemetry.v1.js?v=2.0.1',
-  '/assets/js/app/special-mode-data.v1.js?v=2.0.7',
-  '/assets/js/app/palermo-extra-roles.v1.js?v=2.0.7',
-  '/assets/js/app/special-modes.v1.js?v=2.0.7',
+  '/assets/js/app/special-mode-data.v1.js?v=2.0.9',
+  '/assets/js/app/palermo-extra-roles.v1.js?v=2.0.9',
+  '/assets/js/app/special-modes.v1.js?v=2.0.9',
   '/assets/js/app/bootstrap.v2.js',
   '/assets/js/pwa.v1.js',
   '/icons/icon-192.v2.png',
