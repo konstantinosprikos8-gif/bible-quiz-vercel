@@ -92,6 +92,9 @@ assert.ok(html.includes('Μάχη Επιβίωσης') && html.includes('Παί�
 assert.ok(html.includes('Παίξε Βιβλικό Παλέρμο'), 'Palermo card must have a visible non-empty CTA.');
 assert.ok(specialUi.includes('startMysteryLocal') && specialUi.includes('startMysteryOnline'));
 assert.ok(specialUi.includes('startPalermoLocal') && specialUi.includes('startPalermoOnline'));
+assert.ok(specialUi.includes('continueLocalPalermoRecognition') && specialUi.includes('submitPalermoRecognitionReady'), 'The first Palermo night must be recognition only before day one.');
+assert.ok(specialUi.includes('pendingVoteTargetId === target.id') && specialUi.includes('confirmLocalPalermoVote'), 'Local voting must keep target buttons in place and let the voter revise their choice before confirmation.');
+assert.ok(specialUi.includes('game.runoffCandidates.includes(player.id)') && specialUi.includes('voteTallyMarkup'), 'Local Palermo must run a runoff for a tie and show vote counts.');
 assert.ok(specialUi.includes('Δαλιδά — Ρουφιάνα') || specialUi.includes('delilah'));
 assert.ok(specialUi.includes('Παύλος — Αστυνομικός'), 'Paul must be named as Police Officer.');
 assert.ok(specialUi.includes('Δες αναλυτικές οδηγίες για όλους τους ρόλους') && specialUi.includes('Πώς κερδίζεις;'), 'All role instructions and win conditions must be accessible.');

@@ -9,5 +9,5 @@ assert.ok(/slice\(0,\s*1\)/.test(audio), 'Each in-game audio round must select e
 assert.ok(room.includes('questionIds.length !== 1') && room.includes('new Set(questionIds).size !== 1'), 'The server must enforce one distinct audio question.');
 assert.ok(/audio(?:Break)?Used\s*\?\s*1\s*:\s*0/.test(gameplay), 'Result totals must add one audio question.');
 assert.ok(html.includes('Ηχητικός Γύρος'), 'The in-game audio-round control must remain visible.');
-assert.ok(sw.includes('bible-quiz-shell-v32') && sw.includes('audio-quiz.v1.js?v=2.0.1'), 'The service worker must invalidate cached audio code.');
+assert.ok(sw.includes('bible-quiz-shell-v34') && sw.includes('audio-quiz.v1.js?v=2.0.1'), 'The service worker must invalidate cached audio code.');
 console.log('Audio round checks passed: one in-game question, server validation, result totals and cache busting.');
