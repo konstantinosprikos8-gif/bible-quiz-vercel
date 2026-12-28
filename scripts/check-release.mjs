@@ -45,4 +45,4 @@ for (const file of tests) {
   }
   if (result.stdout) process.stdout.write(result.stdout);
 }
-console.log(`Bible Quiz 2.0.5 release checks passed (${uniqueFiles.length} JavaScript files checked, ${tests.length} validation suites).`);
+console.log(`Bible Quiz 2.0.6 release checks passed (${uniqueFiles.length} JavaScript files checked, ${tests.length} validation suites).`);
