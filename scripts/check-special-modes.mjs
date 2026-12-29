@@ -26,7 +26,7 @@ assert.deepEqual(roles[byRole.ahab].knowsKillers, [byRole.cain]);
 assert.deepEqual(roles[byRole.paul].knowsKillers, [byRole.cain], 'Paul as Police Officer must know Cain from the beginning.');
 assert.equal(PALERMO_ROLES.paul.ability, undefined, 'Paul does not investigate at night; he knows the visible murderer at role reveal.');
 assert.match(PALERMO_ROLES.paul.title, /Αστυνομικός/);
-assert.match(PALERMO_ROLES.disciple.title, /Μαθητές του Ιησού/);
+assert.equal(PALERMO_ROLES.disciple.title, 'Μαθητής του Ιησού');
 assert.match(PALERMO_ROLES.jezebel.title, /Τρέλα/);
 assert.match(PALERMO_ROLES.delilah.instructions, /δύο δολοφόνων/);
 assert.match(PALERMO_ROLES.judas.instructions, /προδοσία/);
@@ -118,7 +118,7 @@ assert.ok(specialUi.includes('game.runoffCandidates.includes(player.id)') && spe
 assert.ok(specialUi.includes('Δαλιδά — Ρουφιάνα') || specialUi.includes('delilah'));
 assert.ok(specialUi.includes('Παύλος — Αστυνομικός'), 'Paul must be named as Police Officer.');
 assert.ok(specialUi.includes('Δες αναλυτικές οδηγίες για όλους τους ρόλους') && specialUi.includes('Πώς κερδίζεις;'), 'All role instructions and win conditions must be accessible.');
-assert.ok(specialUi.includes('Μαθητές του Ιησού — βασικός ρόλος'), 'Disciples must be visible as the default citizen role.');
+assert.ok(specialUi.includes('Μαθητής του Ιησού — βασικός ρόλος'), 'The default citizen role must use the requested singular title.');
 assert.ok(!specialUi.includes('Παύλος — έρευνα'), 'Paul must not have a night investigation step.');
 assert.ok(server.includes('safeRoomView') && server.includes('privateRoles') && server.includes('mysteryAnswer'));
 assert.ok(server.includes("const NIGHT_ACTION_ROLES = new Set(['cain', 'ahab', 'luke', 'mordecai', 'gehazi', 'joseph'])"), 'All night abilities are resolved by the server; Paul knows Cain from the beginning.');

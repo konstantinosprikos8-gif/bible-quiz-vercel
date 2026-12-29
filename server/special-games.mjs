@@ -181,6 +181,20 @@ function safeRoomView(room, uid) {
   }
   if (room.gameType === 'palermo') {
     const activeLiving = activeLivingIds(room.players || {});
+    const allLiving = Object.keys(room.players || {}).filter(uid => room.players[uid].alive !== false);
+    const activeGame = room.palermo || {};
+    const liveVotePhase = ['day', 'runoff-vote'].includes(activeGame.phase);
+    const voteCandidates = activeGame.phase === 'runoff-vote'
+      ? (Array.isArray(activeGame.runoffCandidates) ? activeGame.runoffCandidates.filter(uid => allLiving.includes(uid)) : [])
+      : allLiving;
+    const liveVoteCounts = new Map(voteCandidates.map(uid => [uid, 0]));
+    if (liveVotePhase) {
+      const currentVotes = [...Object.values(activeGame.votes || {}), ...(activeGame.phase === 'runoff-vote' ? [] : Object.values(activeGame.bonusVotes || {}))];
+      currentVotes.forEach(uid => { if (liveVoteCounts.has(uid)) liveVoteCounts.set(uid, liveVoteCounts.get(uid) + 1); });
+    }
+    const voteTally = liveVotePhase
+      ? [...liveVoteCounts.entries()].map(([uid, votes]) => ({ uid, votes }))
+      : (Array.isArray(activeGame.lastVoteTally) ? activeGame.lastVoteTally : []);
     const blockedByUid = activeLiving.find(playerId => room.privateRoles?.[playerId]?.roleId === 'gehazi' && room.palermo?.nightActions?.[playerId]?.type === 'block');
     const blockedUid = blockedByUid ? room.palermo.nightActions[blockedByUid].targetUid : '';
     if (room.status === 'finished') {
@@ -188,7 +202,7 @@ function safeRoomView(room, uid) {
         id: playerId,
         name: clean(room.players?.[playerId]?.name, 24),
         roleId: privateRole.roleId,
-        title: PALERMO_ROLES[privateRole.roleId]?.title || 'Μαθητές του Ιησού',
+        title: PALERMO_ROLES[privateRole.roleId]?.title || 'Μαθητής του Ιησού',
         team: privateRole.team,
         hasDefected: privateRole.hasDefected === true,
         alive: room.players?.[playerId]?.alive !== false
@@ -197,6 +211,7 @@ function safeRoomView(room, uid) {
     base.palermo = {
       phase: room.palermo?.phase || 'lobby',
       day: Number(room.palermo?.day) || 0,
+      selectedRoles: Array.isArray(room.palermo?.selectedRoles) ? room.palermo.selectedRoles : [],
       hasPaulInGame: Object.values(room.privateRoles || {}).some(role => role?.roleId === 'paul'),
       message: clean(room.palermo?.message, 260),
       winner: room.palermo?.winner || null,
@@ -207,14 +222,14 @@ function safeRoomView(room, uid) {
       nightRequiredCount: requiredNightActorIds(room.players || {}, room.privateRoles || {}, room.palermo || {}).length,
       recognitionCount: Object.keys(room.palermo?.recognitionReady || {}).filter(playerId => activeLiving.includes(playerId)).length,
       runoffCandidates: Array.isArray(room.palermo?.runoffCandidates) ? room.palermo.runoffCandidates : [],
-      voteTally: (Array.isArray(room.palermo?.lastVoteTally) ? room.palermo.lastVoteTally : []).map(item => ({
+      voteTally: voteTally.map(item => ({
         id: item.uid,
         name: clean(room.players?.[item.uid]?.name, 24),
         votes: Math.max(0, Number(item.votes) || 0)
       })),
       lastVoteEliminated: (Array.isArray(room.palermo?.lastVoteEliminated) ? room.palermo.lastVoteEliminated : []).map(item => {
         const role = room.privateRoles?.[item.id];
-        return { id: item.id, name: clean(room.players?.[item.id]?.name || item.name, 24), title: PALERMO_ROLES[role?.roleId]?.title || 'Μαθητές του Ιησού', roleId: role?.roleId || 'disciple', team: role?.team || 'good' };
+        return { id: item.id, name: clean(room.players?.[item.id]?.name || item.name, 24), title: PALERMO_ROLES[role?.roleId]?.title || 'Μαθητής του Ιησού', roleId: role?.roleId || 'disciple', team: role?.team || 'good' };
       }),
       pendingVoteTargetName: room.palermo?.pendingVoteTargetUid ? clean(room.players?.[room.palermo.pendingVoteTargetUid]?.name, 24) : '',
       voteResultAt: Number(room.palermo?.voteResultAt) || 0,
@@ -440,9 +455,11 @@ export async function handler(event) {
         if (!snap.exists) throw fail(404, 'Δεν βρέθηκε το δωμάτιο.');
         const room = snap.data();
         requireHost(room, user.uid);
-        if (room.gameType !== 'palermo' || room.status !== 'lobby') throw fail(409, 'Το δωμάτιο δεν βρίσκεται σε αναμονή για Παλέρμο.');
+        const isInitialLobby = room.status === 'lobby';
+        const isRematchRoleSelection = room.status === 'playing' && room.palermo?.phase === 'role-selection';
+        if (room.gameType !== 'palermo' || (!isInitialLobby && !isRematchRoleSelection)) throw fail(409, 'Το δωμάτιο δεν βρίσκεται σε επιλογή ρόλων για Παλέρμο.');
         const privateRoles = buildPalermoRoleAssignments(room.players, body.selectedRoles, PALERMO_ROLES);
-        const players = Object.fromEntries(Object.entries(room.players || {}).map(([uid, player]) => [uid, { ...player, alive: true, ready: false, score: 0, lastSeen: Number(player.lastSeen) || Date.now() }]));
+        const players = Object.fromEntries(Object.entries(room.players || {}).map(([uid, player]) => [uid, { ...player, alive: true, ready: false, score: 0, lastSeen: Date.now() }]));
         tx.update(ref, {
           status: 'playing', players, privateRoles,
           palermo: { phase: 'role-reveal', day: 0, message: 'Κάθε παίκτης βλέπει μόνο τη δική του κάρτα ρόλου.', selectedRoles: Array.isArray(body.selectedRoles) ? [...new Set(body.selectedRoles.map(String))] : [], recognitionReady: {}, nightActions: {}, votes: {}, lastVoteTally: [], lastVoteEliminated: [], runoffCandidates: [], privateNotifications: {}, chat: [], independentWinners: [], winner: null },
@@ -461,12 +478,10 @@ export async function handler(event) {
         const room = snap.data();
         requireHost(room, user.uid);
         if (room.gameType !== 'palermo' || room.status !== 'finished') throw fail(409, 'Η παρτίδα δεν έχει ολοκληρωθεί ακόμη.');
-        const selectedRoles = Array.isArray(room.palermo?.selectedRoles) ? room.palermo.selectedRoles : [];
-        const privateRoles = buildPalermoRoleAssignments(room.players, selectedRoles, PALERMO_ROLES);
-        const players = Object.fromEntries(Object.entries(room.players || {}).map(([uid, player]) => [uid, { ...player, alive: true, ready: false, lastSeen: Number(player.lastSeen) || Date.now() }]));
+        const players = Object.fromEntries(Object.entries(room.players || {}).map(([uid, player]) => [uid, { ...player, alive: true, ready: false, lastSeen: Date.now() }]));
         tx.update(ref, {
-          status: 'playing', players, privateRoles,
-          palermo: { phase: 'role-reveal', day: 0, message: 'Η ίδια ομάδα ξεκίνησε νέα παρτίδα. Δες τη μυστική σου κάρτα.', selectedRoles, recognitionReady: {}, nightActions: {}, votes: {}, lastVoteTally: [], lastVoteEliminated: [], runoffCandidates: [], privateNotifications: {}, chat: [], independentWinners: [], winner: null },
+          status: 'playing', players, privateRoles: {},
+          palermo: { phase: 'role-selection', day: 0, message: 'Ο οικοδεσπότης επιλέγει ξανά τους ρόλους για την ίδια ομάδα.', selectedRoles: [], recognitionReady: {}, nightActions: {}, votes: {}, lastVoteTally: [], lastVoteEliminated: [], runoffCandidates: [], privateNotifications: {}, chat: [], independentWinners: [], winner: null },
           updatedAt: FieldValue.serverTimestamp()
         });
       });

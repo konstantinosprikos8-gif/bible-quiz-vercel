@@ -436,8 +436,34 @@ window.BibleQuizApp = class BibleQuizApp {
                 const scrollY = Number(this._restoredSession.scrollY) || 0;
                 setTimeout(() => window.scrollTo({ top: scrollY, behavior: 'auto' }), 120);
             }
+            this.bindAppViewHistory();
+        },
+        bindAppViewHistory() {
+            if (this._appViewHistoryBound) return;
+            this._appViewHistoryBound = true;
+            const allowedViews = new Set(['home', 'setup', 'online-lobby', 'game', 'results', 'audio-quiz', 'mystery', 'palermo']);
+            window.history.replaceState({ ...(window.history.state || {}), bibleQuizView: this.currentView }, '', window.location.href);
+            window.addEventListener('popstate', (event) => {
+                const activeGameView = ['game', 'audio-quiz', 'mystery', 'palermo'].includes(this.currentView);
+                if (activeGameView) {
+                    this._browserBackPending = true;
+                    if (this.currentView === 'mystery' || this.currentView === 'palermo') this.exitSpecialMode();
+                    else this.confirmGoHome();
+                    return;
+                }
+                const previousView = allowedViews.has(event.state?.bibleQuizView) ? event.state.bibleQuizView : 'home';
+                if (this.currentView === 'online-lobby' && this.online.roomCode) this.leaveOnlineRoom(true);
+                this.showView(previousView, { keepScroll: true, fromHistory: true });
+            });
         },
         showView(viewName, options = {}) {
+            const previousView = this.currentView;
+            if (this._appViewHistoryBound && previousView !== viewName) {
+                const historyState = { ...(window.history.state || {}), bibleQuizView: viewName };
+                if (options.fromHistory || this._browserBackPending) window.history.replaceState(historyState, '', window.location.href);
+                else window.history.pushState(historyState, '', window.location.href);
+                this._browserBackPending = false;
+            }
             this.currentView = viewName;
             const views = ['home', 'setup', 'online-lobby', 'game', 'results', 'audio-quiz', 'mystery', 'palermo'];
             views.forEach(v => {
@@ -461,6 +487,11 @@ window.BibleQuizApp = class BibleQuizApp {
                         if (this.mode === 'online') this.leaveOnlineRoom(true);
                         this.renderHomeStats();
                         this.showView('home');
+                    },
+                    () => {
+                        if (!this._browserBackPending) return;
+                        this._browserBackPending = false;
+                        window.history.pushState({ ...(window.history.state || {}), bibleQuizView: this.currentView }, '', window.location.href);
                     }
                 );
             } else {
@@ -510,7 +541,7 @@ window.BibleQuizApp = class BibleQuizApp {
                 setTimeout(() => toast.remove(), 260);
             }, 3600);
         },
-        openConfirmModal(title, message, onConfirm) {
+        openConfirmModal(title, message, onConfirm, onCancel) {
             const modal = document.getElementById('confirm-modal');
             const titleEl = document.getElementById('confirm-title');
             const msgEl = document.getElementById('confirm-message');
@@ -523,7 +554,7 @@ window.BibleQuizApp = class BibleQuizApp {
             modal.classList.remove('hidden');
         
             const close = () => modal.classList.add('hidden');
-            cancelBtn.onclick = () => { this.sound.playClick(); close(); };
+            cancelBtn.onclick = () => { this.sound.playClick(); close(); if (typeof onCancel === 'function') onCancel(); };
             okBtn.onclick = () => {
                 this.sound.playClick();
                 close();
