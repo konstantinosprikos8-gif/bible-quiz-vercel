@@ -355,16 +355,48 @@ function enumerateValidCompositions(playerCount, roles) {
   return results;
 }
 
+// Μη κρίσιμες συμβατές συνθέσεις για τυχαία επιλογή / λίστα.
+// Επαναχρησιμοποιεί την ίδια απαρίθμηση και τον ίδιο ανιχνευτή — χωρίς δεύτερο αλγόριθμο.
+function listCompatibleCompositions(playerCount, roles) {
+  const clean = [];
+  const warning = [];
+  for (const flat of enumerateValidCompositions(playerCount, roles)) {
+    const analysis = analyzePalermoSetup({ playerCount, selectedRoleIds: flat, roles, includeSuggestions: false });
+    if (!analysis.valid) continue;
+    const hasCritical = analysis.issues.some(issue => issue.severity === 'critical');
+    if (hasCritical) continue;
+    const warningCount = analysis.issues.filter(issue => issue.severity === 'warning').length;
+    const item = {
+      roleIds: flat,
+      units: [...normalizeUnits(flat)].sort(),
+      counts: analysis.composition.counts,
+      warnings: warningCount
+    };
+    (warningCount ? warning : clean).push(item);
+  }
+  return { clean, warning, total: clean.length + warning.length };
+}
+
+// Τυχαία έγκυρη και μη κρίσιμη σύνθεση. rng injectable για tests.
+function pickRandomPalermoComposition({ playerCount, roles, rng = Math.random } = {}) {
+  const { clean, warning } = listCompatibleCompositions(playerCount, roles);
+  const pool = [...clean, ...warning];
+  if (!pool.length) return null;
+  return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+}
+
 const api = {
   MIN_PLAYERS, MAX_PLAYERS, BASE_ROLE_IDS, SELECTABLE_UNITS, PAIR_EXPANSIONS,
   CANONICAL_TEAMS, ABILITIES, ABILITY_COVERAGE, ONCE_PER_GAME,
   countsWinner, buildComposition, validateSelection, detectIssues,
-  analyzePalermoSetup, enumerateValidCompositions, expandUnits, normalizeUnits
+  analyzePalermoSetup, enumerateValidCompositions, expandUnits, normalizeUnits,
+  listCompatibleCompositions, pickRandomPalermoComposition
 };
 if (typeof window !== 'undefined') window.PalermoRoleBalance = api;
 export {
   MIN_PLAYERS, MAX_PLAYERS, BASE_ROLE_IDS, SELECTABLE_UNITS, PAIR_EXPANSIONS,
   CANONICAL_TEAMS, ABILITIES, ABILITY_COVERAGE, ONCE_PER_GAME,
   countsWinner, buildComposition, validateSelection, detectIssues,
-  analyzePalermoSetup, enumerateValidCompositions, expandUnits, normalizeUnits
+  analyzePalermoSetup, enumerateValidCompositions, expandUnits, normalizeUnits,
+  listCompatibleCompositions, pickRandomPalermoComposition
 };

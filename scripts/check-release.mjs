@@ -35,6 +35,7 @@ const tests = [
   'scripts/check-special-modes.mjs',
   'scripts/check-palermo-role-rules.mjs',
   'scripts/check-palermo-balance.mjs',
+  'scripts/check-palermo-random-roles.mjs',
   'scripts/check-navigation.mjs',
   'scripts/check-telemetry.mjs',
   'scripts/check-html-assets.mjs'
