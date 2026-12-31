@@ -14,10 +14,10 @@ assert.ok(homeStart >= 0 && setupStart > homeStart && !html.slice(homeStart, set
 assert.ok(audio.includes('startSoloAudioBreak()'), 'Solo mode must be able to start the audio mini-round.');
 assert.ok(audio.includes("this.mode === 'solo'"), 'The audio start control must be available in solo mode.');
 assert.ok(audio.includes('captureSoloAudioBreakState()') && audio.includes('restoreSoloAudioBreak('), 'Solo mode must preserve and restore the active question.');
-assert.ok(audio.includes('questions: Array.isArray(options.questions) && options.questions.length ? options.questions.slice() : shuffled(source)'), 'The solo mini-round must use the five selected audio clues.');
+assert.ok(audio.includes('questions: Array.isArray(options.questions) && options.questions.length ? options.questions.slice() : shuffled(source)'), 'The solo mini-round must use the one selected audio clue.');
 assert.ok(audio.includes('state.midGameBreak && !state.online'), 'Completing the solo audio round must resume the regular solo quiz.');
 assert.ok(audio.includes('this.soloPlayer.score = (Number(this.soloPlayer.score) || 0) + points'), 'Solo audio points must be added to the personal game score.');
 assert.ok(gameplay.includes('this.refreshInGameAudioBreakControl?.()'), 'The solo audio control must refresh when the active game renders.');
-assert.ok(sw.includes('bible-quiz-shell-v38'), 'The service-worker cache must be bumped for the new solo audio control.');
+assert.ok(sw.includes('bible-quiz-shell-v39'), 'The service-worker cache must be bumped for the new solo audio control.');
 
-console.log('Solo audio mini-round checks passed: active-game button, five random clues, paused/resumed solo game, and personal scoring.');
+console.log('Solo audio mini-round checks passed: active-game button, one random clue, paused/resumed solo game, and personal scoring.');

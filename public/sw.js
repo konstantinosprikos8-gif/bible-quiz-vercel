@@ -6,10 +6,6 @@ const APP_SHELL = [
   '/favicon.v2.svg',
   '/firebase-config.js',
   '/assets/css/app.v5.css?v=2.0.10',
-
-
-
-  '/assets/css/app.v5.css?v=2.0.10',
   '/assets/js/firebase-bridge-ready.v1.js',
   '/assets/js/firebase-bridge.v1.js?v=2.0.1',
   '/assets/js/question-bank.v2.js',
@@ -45,6 +41,7 @@ const APP_SHELL = [
   '/assets/js/app/telemetry.v1.js?v=2.0.1',
   '/assets/js/app/special-mode-data.v1.js?v=2.0.10',
   '/assets/js/app/palermo-extra-roles.v1.js?v=2.0.10',
+  '/assets/js/app/palermo-balance.v1.mjs?v=2.0.10',
   '/assets/js/app/special-modes.v1.js?v=2.0.10',
   '/assets/js/app/bootstrap.v2.js',
   '/assets/js/pwa.v1.js',
@@ -52,7 +49,8 @@ const APP_SHELL = [
   '/icons/icon-512.v2.png',
   '/icons/icon-512-maskable.v2.png',
   '/icons/apple-touch-icon.v2.png'
-];const IMAGE_CACHE = 'bible-quiz-images-v3';
+];
+const IMAGE_CACHE = 'bible-quiz-images-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

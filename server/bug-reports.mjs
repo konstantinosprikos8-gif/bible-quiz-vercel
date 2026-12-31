@@ -133,7 +133,7 @@ export async function handler(event) {
         submittedBy: user.uid,
         status: 'open',
         occurrences: 1,
-        lastSeen: now,
+        lastSeen: Date.now(),
         createdAt: FieldValue.serverTimestamp()
       });
       return json(201, { ok: true, id: ref.id });

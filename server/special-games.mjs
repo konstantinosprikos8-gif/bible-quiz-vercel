@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { db, requireUser, readBody, json, FieldValue, cleanName } from './_firebase.mjs';
 import { MYSTERY_CASES, PALERMO_ROLES } from './special-game-data.mjs';
 import { shuffled, mysteryPoints, buildPalermoRoleAssignments, resolvePalermoVictory, eliminatePalermoPlayer, chooseMajorityTarget, convertJudasToEvil } from './special-game-logic.mjs';
+import { analyzePalermoSetup } from '../public/assets/js/app/palermo-balance.v1.mjs';
 
 const CODE = /^\d{4}$/;
 const MAX_PLAYERS = 16;
@@ -468,7 +469,13 @@ export async function handler(event) {
         return true;
       });
       const room = await ref.get();
-      return json(200, { ok: true, room: safeRoomView(room.data(), user.uid) });
+      const balance = analyzePalermoSetup({
+        playerCount: Object.keys(room.data()?.players || {}).length,
+        selectedRoleIds: body.selectedRoles,
+        roles: PALERMO_ROLES,
+        includeSuggestions: false
+      });
+      return json(200, { ok: true, room: safeRoomView(room.data(), user.uid), balance });
     }
 
     if (action === 'palermoRestart') {

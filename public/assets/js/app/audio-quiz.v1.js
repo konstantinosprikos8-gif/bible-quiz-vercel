@@ -78,7 +78,7 @@
             const button = document.getElementById('btn-game-audio-break');
             if (!wrap || !button) return;
             const english = this.language === 'en';
-            const ready = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length >= 5;
+            const ready = Array.isArray(window.BIBLE_QUIZ_AUDIO_QUESTIONS) && window.BIBLE_QUIZ_AUDIO_QUESTIONS.length >= 1;
             const inGame = this.currentView === 'game' && Array.isArray(this.activeQuestions) && this.activeQuestions.length > 0;
             const soloVisible = this.mode === 'solo' && inGame && !this.soloAudioBreakRestoreState && !this.soloAudioBreakUsed;
             const localVisible = this.mode === 'local' && inGame && !this.soloAudioBreakRestoreState && !this.localAudioBreakUsed;
@@ -653,7 +653,7 @@
             setText('audio-quiz-view-title', english ? 'Audio Quiz' : 'Ηχητικός Γύρος');
             setText('audio-quiz-badge', english ? '🎧 AUDIO ROUND' : '🎧 ΗΧΗΤΙΚΟΣ ΓΥΡΟΣ');
             setText('audio-quiz-subtitle', state.midGameBreak
-                ? (english ? '5 consecutive audio questions · individual answers' : '5 συνεχόμενες ηχητικές ερωτήσεις · ατομικές απαντήσεις')
+                ? (english ? '1 audio question · individual answer' : '1 ηχητική ερώτηση · ατομική απάντηση')
                 : (english ? '14 Bible audio clues' : '14 ηχητικά βιβλικά στοιχεία'));
             setText('audio-quiz-progress', english
                 ? `Question ${state.index + 1} of ${state.questions.length}`
