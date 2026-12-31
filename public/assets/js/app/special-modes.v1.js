@@ -388,7 +388,7 @@
       <div class="special-role-config"><div class="font-black text-slate-900">⚖️ Επίλεξε τους ειδικούς ρόλους</div><p class="text-xs text-slate-600 mt-1">Οι Κάιν και Αχαάβ συμμετέχουν πάντα. Ο Λουκάς και ο Παύλος είναι προαιρετικοί. Επίλεξε ποιους επιπλέον χαρακτήρες θέλεις. Οι υπόλοιπες θέσεις συμπληρώνονται αυτόματα από τον ρόλο Μαθητής του Ιησού.</p>
       <div class="special-disciple-info mt-3"><img src="/images/roles/disciples.webp" alt="Μαθητής του Ιησού" loading="lazy"><div><strong>📖 Μαθητής του Ιησού — βασικός ρόλος</strong><p>Η βασική κάρτα ρόλου είναι «Μαθητής του Ιησού». Δεν έχει ειδική ικανότητα· οι παίκτες συζητούν, παρατηρούν και ψηφίζουν για να εντοπίσουν τους δολοφόνους.</p><span>Πάντα διαθέσιμος · συμπληρώνει τις ελεύθερες θέσεις</span></div></div>
       <div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id, label]) => `<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id) ? 'checked' : ''} onchange="app.updatePalermoBalanceHint()"><span><strong>${html(label)}</strong><small>${html(ROLE_INFO[id]?.shortDescription || ROLE_INFO[id]?.description || '')}</small></span></label>`).join('')}</div>
-      <button type="button" onclick="app.showPalermoRules()" class="special-secondary-button w-full mt-3">📖 Δες αναλυτικές οδηγίες για όλους τους ρόλους</button><div id="palermo-balance-hint" class="mt-3"></div></div>
+      <button type="button" onclick="app.showPalermoRules()" class="special-secondary-button w-full mt-3">📖 Δες αναλυτικές οδηγίες για όλους τους ρόλους</button><div id="palermo-balance-hint" class="mt-3"></div><div class="flex flex-wrap gap-2 mt-2"><button type="button" onclick="app.randomPalermoComposition()" class="special-secondary-button flex-1">🎲 Δώσε τυχαίους ρόλους</button><button type="button" onclick="app.showPalermoCompositions()" class="special-secondary-button flex-1">📋 Όλες οι συμβατές συνθέσεις</button></div></div>
       <div class="flex flex-wrap gap-2"><button type="button" onclick="app.startPalermoLocal()" class="special-primary-button">🎭 Μοίρασε μυστικούς ρόλους</button><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button">📖 Πώς παίζεται;</button></div></div>` : this.renderSpecialOnlineConnect('palermo', 'palermo')}`;
     this.updatePalermoBalanceHint?.();
   };
@@ -482,7 +482,7 @@
     else box.innerHTML = `<div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">✅ Ισορροπημένη σύνθεση — ${html(summary)}</div>`;
   };
 
-  proto.showPalermoBalanceReport = function (analysis, { onProceed, onCancel, proceedLabel = '🎭 Συνέχισε παρτίδα' } = {}) {
+  proto.showPalermoBalanceReport = function (analysis, { onProceed, onCancel, proceedLabel = '🎭 Συνέχισε παρτίδα', infoOnly = false } = {}) {
     document.getElementById('palermo-balance-overlay')?.remove();
     const overlay = document.createElement('div');
     overlay.id = 'palermo-balance-overlay';
@@ -492,12 +492,91 @@
     const issuesHtml = (analysis.issues || []).map(issue => `<li class="rounded-2xl border ${issue.severity === 'critical' ? 'border-rose-300 bg-rose-50' : issue.severity === 'warning' ? 'border-amber-300 bg-amber-50' : 'border-sky-200 bg-sky-50'} px-3 py-2"><strong>${severityLabel[issue.severity] || issue.severity} — ${html(issue.title)}</strong><p class="text-xs mt-1 text-slate-700">${html(issue.detail)}</p><p class="text-[10px] mt-1 font-black uppercase tracking-wide text-slate-500">Κανόνας: ${html(issue.code)}</p></li>`).join('');
     const unitLabel = id => SPECIAL_ROLE_OPTIONS.find(([unit]) => unit === id)?.[1] || ROLE_INFO[id]?.title || id;
     const suggestionsHtml = (analysis.suggestions || []).length ? `<div class="rounded-2xl border border-indigo-200 bg-indigo-50 p-3"><div class="font-black text-indigo-900 text-sm">💡 Εναλλακτικές συνθέσεις (πρόταση — δεν αλλάζει την επιλογή σου)</div><ul class="mt-2 space-y-2 text-xs text-slate-700">${analysis.suggestions.map(s => `<li><strong>${s.units.map(unitLabel).join(' + ') || 'Μόνο Μαθητές'}</strong><br><span class="text-slate-500">${s.changes === 0 ? 'ίδια σύνθεση' : `${s.changes} αλλαγή(ές)`} · ${html(s.note || '')}</span></li>`).join('')}</ul></div>` : '';
-    overlay.innerHTML = `<div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-pop"><div class="flex items-start justify-between gap-3"><div><div class="text-xs font-black uppercase tracking-widest text-rose-600">Έλεγχος ισορροπίας Παλέρμο</div><h3 class="text-xl font-black text-slate-900 mt-1">Αναλυτική αναφορά σύνθεσης</h3></div><button type="button" id="palermo-balance-close" class="special-secondary-button px-3 py-1.5 text-xs">✕</button></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[['Καλοί', counts.good], ['Κακοί', counts.evil], ['Ανεξάρτητοι', counts.independent], ['Μαθητές', counts.disciple]].map(([label, value]) => `<div class="rounded-2xl bg-slate-100 px-2 py-2"><div class="text-lg font-black">${value ?? '—'}</div><div class="text-[10px] font-bold uppercase text-slate-500">${label}</div></div>`).join('')}</div><ul class="space-y-2">${issuesHtml || '<li class="text-sm text-slate-500">Δεν βρέθηκαν σημεία προς αξιολόγηση.</li>'}</ul>${suggestionsHtml}<p class="text-[11px] text-slate-500">Ο έλεγχος είναι ενδεικτικός και δεν αλλάζει τους κανόνες του παιχνιδιού. Μπορείς να προχωρήσεις με οποιαδήποτε έγκυρη σύνθεση.</p><div class="flex flex-wrap gap-2 justify-end"><button type="button" id="palermo-balance-cancel" class="special-secondary-button">Επίλεξε ξανά ρόλους</button>${onProceed ? `<button type="button" id="palermo-balance-proceed" class="special-primary-button">${html(proceedLabel)}</button>` : ''}</div></div>`;
+    overlay.innerHTML = `<div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-pop"><div class="flex items-start justify-between gap-3"><div><div class="text-xs font-black uppercase tracking-widest text-rose-600">Έλεγχος ισορροπίας Παλέρμο</div><h3 class="text-xl font-black text-slate-900 mt-1">Αναλυτική αναφορά σύνθεσης</h3></div><button type="button" id="palermo-balance-close" class="special-secondary-button px-3 py-1.5 text-xs">✕</button></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[['Καλοί', counts.good], ['Κακοί', counts.evil], ['Ανεξάρτητοι', counts.independent], ['Μαθητές', counts.disciple]].map(([label, value]) => `<div class="rounded-2xl bg-slate-100 px-2 py-2"><div class="text-lg font-black">${value ?? '—'}</div><div class="text-[10px] font-bold uppercase text-slate-500">${label}</div></div>`).join('')}</div><ul class="space-y-2">${issuesHtml || '<li class="text-sm text-slate-500">Δεν βρέθηκαν σημεία προς αξιολόγηση.</li>'}</ul>${suggestionsHtml}<p class="text-[11px] text-slate-500">Ο έλεγχος είναι ενδεικτικός και δεν αλλάζει τους κανόνες του παιχνιδιού. Μπορείς να προχωρήσεις με οποιαδήποτε έγκυρη σύνθεση.</p><div class="flex flex-wrap gap-2 justify-end">${infoOnly ? '<button type="button" id="palermo-balance-close-only" class="special-secondary-button">Κλείσε</button>' : `<button type="button" id="palermo-balance-cancel" class="special-secondary-button">Επίλεξε ξανά ρόλους</button>${onProceed ? `<button type="button" id="palermo-balance-proceed" class="special-primary-button">${html(proceedLabel)}</button>` : ''}`}</div></div>`;
     document.body.appendChild(overlay);
     overlay.querySelector('#palermo-balance-close')?.addEventListener('click', () => { overlay.remove(); onCancel?.(); });
+    overlay.querySelector('#palermo-balance-close-only')?.addEventListener('click', () => overlay.remove());
     overlay.querySelector('#palermo-balance-cancel')?.addEventListener('click', () => { overlay.remove(); onCancel?.(); });
     overlay.querySelector('#palermo-balance-proceed')?.addEventListener('click', () => { overlay.remove(); onProceed?.(); });
     overlay.addEventListener('click', event => { if (event.target === overlay) { overlay.remove(); onCancel?.(); } });
+  };
+
+  proto.palermoUnitLabel = function (id) {
+    return SPECIAL_ROLE_OPTIONS.find(([unit]) => unit === id)?.[1] || ROLE_INFO[id]?.title || id;
+  };
+
+  // Εφαρμογή έτοιμης σύνθεσης στα checkboxes χωρίς να αλλάξει παίκτες/κανόνες.
+  proto.applyPalermoComposition = function (composition) {
+    const units = new Set(composition?.units || []);
+    document.querySelectorAll('[data-palermo-role]').forEach(input => {
+      input.checked = units.has(input.getAttribute('data-palermo-role'));
+    });
+    const selected = this.readSelectedPalermoRoles?.();
+    if (Array.isArray(selected)) this.specialGame.selectedRoles = selected;
+    this.updatePalermoBalanceHint?.();
+  };
+
+  proto.randomPalermoComposition = function () {
+    const api = window.PalermoRoleBalance;
+    const input = this.palermoBalanceInput();
+    if (!api || !input) { this.showToast('⚠️ Ο αναλυτής ισορροπίας δεν είναι διαθέσιμος.', 'warning'); return; }
+    const pick = api.pickRandomPalermoComposition({ ...input, roles: ROLE_INFO });
+    if (!pick) { this.showToast('Δεν βρέθηκε έγκυρη μη κρίσιμη σύνθεση για αυτόν τον αριθμό παικτών.', 'warning'); return; }
+    this.applyPalermoComposition(pick);
+    const analysis = api.analyzePalermoSetup({ ...input, selectedRoleIds: pick.roleIds, roles: ROLE_INFO, includeSuggestions: true });
+    this.showPalermoBalanceReport(analysis, { infoOnly: true });
+  };
+
+  proto.showPalermoCompositions = function () {
+    const api = window.PalermoRoleBalance;
+    const input = this.palermoBalanceInput();
+    if (!api || !input) { this.showToast('⚠️ Ο αναλυτής ισορροπίας δεν είναι διαθέσιμος.', 'warning'); return; }
+    const { clean, warning } = api.listCompatibleCompositions(input.playerCount, ROLE_INFO);
+    document.getElementById('palermo-compositions-overlay')?.remove();
+    if (!clean.length && !warning.length) {
+      this.showToast('Δεν υπάρχουν συμβατές μη κρίσιμες συνθέσεις για αυτόν τον αριθμό παικτών.', 'warning');
+      return;
+    }
+    const PAGE = 24;
+    const items = [...clean.map(item => ({ ...item, section: 'clean' })), ...warning.map(item => ({ ...item, section: 'warning' }))];
+    const pages = Math.ceil(items.length / PAGE);
+    let page = 0;
+    const overlay = document.createElement('div');
+    overlay.id = 'palermo-compositions-overlay';
+    overlay.className = 'fixed inset-0 z-[90] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4';
+    const itemHtml = item => {
+      const names = item.units.map(unit => html(this.palermoUnitLabel(unit).split('—')[0].trim())).join(' + ') || 'Μόνο Μαθητές';
+      const badge = item.section === 'clean'
+        ? '<span class="text-[10px] font-black uppercase text-emerald-700">✓ Καθαρή</span>'
+        : `<span class="text-[10px] font-black uppercase text-amber-700">⚠ ${item.warnings} προειδ.</span>`;
+      const counts = item.counts || {};
+      return `<div class="flex items-center justify-between gap-2 rounded-2xl border ${item.section === 'clean' ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'} px-3 py-2"><div class="min-w-0"><div class="text-xs font-black text-slate-800 truncate">${names}</div><div class="text-[10px] text-slate-500">Καλοί ${counts.good ?? '—'} · Κακοί ${counts.evil ?? '—'} · Ανεξ. ${counts.independent ?? '—'} ${badge}</div></div><button type="button" class="palermo-pick-composition special-secondary-button px-3 py-1.5 text-xs shrink-0" data-units="${attr(JSON.stringify(item.units))}">Επίλεξε</button></div>`;
+    };
+    const render = () => {
+      const slice = items.slice(page * PAGE, (page + 1) * PAGE);
+      let body = '';
+      let lastSection = '';
+      for (const item of slice) {
+        if (item.section !== lastSection) {
+          body += `<div class="text-[11px] font-black uppercase tracking-widest ${item.section === 'clean' ? 'text-emerald-700' : 'text-amber-700'} pt-2">${item.section === 'clean' ? `✓ Καθαρές συνθέσεις` : '⚠ Συνθέσεις με προειδοποιήσεις'}${page === 0 && item.section === 'warning' ? ` (${warning.length})` : ''}</div>`;
+          lastSection = item.section;
+        }
+        body += itemHtml(item);
+      }
+      overlay.innerHTML = `<div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col p-5 sm:p-6 space-y-3 shadow-2xl animate-pop"><div class="flex items-start justify-between gap-3"><div><div class="text-xs font-black uppercase tracking-widest text-violet-700">Συμβατές συνθέσεις Παλέρμο</div><h3 class="text-xl font-black text-slate-900 mt-1">${clean.length + warning.length} μη κρίσιμες συνθέσεις</h3><p class="text-xs text-slate-500 mt-1">Οι καθαρές εμφανίζονται πρώτα. Η επιλογή ενημερώνει μόνο τα checkbox — η παρτίδα δεν ξεκινά αυτόματα.</p></div><button type="button" id="palermo-compositions-close" class="special-secondary-button px-3 py-1.5 text-xs">✕</button></div><div class="overflow-y-auto space-y-2 pr-1 flex-1">${body}</div><div class="flex items-center justify-between gap-2 pt-1"><button type="button" id="palermo-compositions-prev" class="special-secondary-button" ${page === 0 ? 'disabled' : ''}>← Προηγούμενη</button><span class="text-xs font-bold text-slate-500">Σελίδα ${page + 1}/${pages}</span><button type="button" id="palermo-compositions-next" class="special-secondary-button" ${page >= pages - 1 ? 'disabled' : ''}>Επόμενη →</button></div></div>`;
+      overlay.querySelector('#palermo-compositions-close')?.addEventListener('click', () => overlay.remove());
+      overlay.querySelector('#palermo-compositions-prev')?.addEventListener('click', () => { page = Math.max(0, page - 1); render(); });
+      overlay.querySelector('#palermo-compositions-next')?.addEventListener('click', () => { page = Math.min(pages - 1, page + 1); render(); });
+      overlay.querySelectorAll('.palermo-pick-composition').forEach(button => button.addEventListener('click', () => {
+        const units = JSON.parse(button.getAttribute('data-units') || '[]');
+        const flat = api.expandUnits(new Set(units));
+        this.applyPalermoComposition({ units, roleIds: flat });
+        overlay.remove();
+        this.showToast('Η σύνθεση εφαρμόστηκε στα επιλεγμένα ρόλους.', 'success');
+      }));
+    };
+    render();
+    document.body.appendChild(overlay);
   };
 
   proto.gatePalermoStart = function (startFn) {
@@ -1011,7 +1090,7 @@
       if (state.isHost && root.querySelector('[data-palermo-role]')) state.selectedRoles = this.readSelectedPalermoRoles();
       const selected = state.selectedRoles || [];
       const isRematchSetup = game.phase === 'role-selection';
-      root.innerHTML = `<div class="special-panel space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-black uppercase text-violet-700">ONLINE ΠΑΛΕΡΜΟ</div><h3 class="text-2xl font-black">Κωδικός: <span class="tracking-[.2em]">${html(room.code)}</span></h3></div><button type="button" onclick="app.copyTextFallback('${attr(room.code)}','Αντιγράφηκε ο κωδικός δωματίου.')" class="special-secondary-button">📋 Αντιγραφή κωδικού</button></div><div class="grid sm:grid-cols-2 gap-2">${players.map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.id===room.hostId?'👑 Host':'Παίκτης'}</strong></div>`).join('')}</div>${state.isHost ? `<div class="special-role-config"><div class="font-black">Επιλογή ειδικών ρόλων</div><p class="text-xs text-slate-600">Κάιν και Αχαάβ συμμετέχουν πάντα. Ο Λουκάς και ο Παύλος είναι προαιρετικοί. Οι υπόλοιπες θέσεις συμπληρώνονται από τον ρόλο Μαθητής του Ιησού.</p><div class="special-disciple-info mt-3"><img src="/images/roles/disciples.webp" alt="Μαθητής του Ιησού"><div><strong>📖 Μαθητής του Ιησού</strong><p>Βασικός ρόλος χωρίς ειδική ικανότητα. Οι παίκτες αυτοί συζητούν, παρατηρούν και ψηφίζουν.</p></div></div><div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id,label])=>`<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id)?'checked':''} onchange="app.updatePalermoBalanceHint()"><span><strong>${html(label)}</strong><small>${html(ROLE_INFO[id]?.shortDescription || ROLE_INFO[id]?.description || '')}</small></span></label>`).join('')}</div><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button w-full mt-3">📖 Αναλυτικός οδηγός ρόλων</button><div id="palermo-balance-hint" class="mt-3"></div><button type="button" onclick="app.startPalermoOnline()" class="special-primary-button w-full mt-3" ${players.length<6?'disabled':''}>🎭 ${isRematchSetup ? 'Ξεκίνα τη νέα παρτίδα' : 'Μοίρασε μυστικούς ρόλους'}</button></div>` : `<p class="text-sm text-slate-500 text-center">${isRematchSetup ? 'Περιμένεις τον οικοδεσπότη να επιλέξει ξανά τους ρόλους.' : 'Περιμένεις τον host. Χρειάζονται τουλάχιστον 6 παίκτες.'}</p>`}<button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από το δωμάτιο</button></div>`;
+      root.innerHTML = `<div class="special-panel space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-black uppercase text-violet-700">ONLINE ΠΑΛΕΡΜΟ</div><h3 class="text-2xl font-black">Κωδικός: <span class="tracking-[.2em]">${html(room.code)}</span></h3></div><button type="button" onclick="app.copyTextFallback('${attr(room.code)}','Αντιγράφηκε ο κωδικός δωματίου.')" class="special-secondary-button">📋 Αντιγραφή κωδικού</button></div><div class="grid sm:grid-cols-2 gap-2">${players.map(p=>`<div class="special-score-row"><span>${html(p.name)}</span><strong>${p.id===room.hostId?'👑 Host':'Παίκτης'}</strong></div>`).join('')}</div>${state.isHost ? `<div class="special-role-config"><div class="font-black">Επιλογή ειδικών ρόλων</div><p class="text-xs text-slate-600">Κάιν και Αχαάβ συμμετέχουν πάντα. Ο Λουκάς και ο Παύλος είναι προαιρετικοί. Οι υπόλοιπες θέσεις συμπληρώνονται από τον ρόλο Μαθητής του Ιησού.</p><div class="special-disciple-info mt-3"><img src="/images/roles/disciples.webp" alt="Μαθητής του Ιησού"><div><strong>📖 Μαθητής του Ιησού</strong><p>Βασικός ρόλος χωρίς ειδική ικανότητα. Οι παίκτες αυτοί συζητούν, παρατηρούν και ψηφίζουν.</p></div></div><div class="grid sm:grid-cols-2 gap-2 mt-3">${SPECIAL_ROLE_OPTIONS.map(([id,label])=>`<label class="special-role-toggle"><input type="checkbox" data-palermo-role="${id}" ${selected.includes(id)?'checked':''} onchange="app.updatePalermoBalanceHint()"><span><strong>${html(label)}</strong><small>${html(ROLE_INFO[id]?.shortDescription || ROLE_INFO[id]?.description || '')}</small></span></label>`).join('')}</div><button type="button" onclick="app.showPalermoRules()" class="special-secondary-button w-full mt-3">📖 Αναλυτικός οδηγός ρόλων</button><div id="palermo-balance-hint" class="mt-3"></div><div class="flex flex-wrap gap-2 mt-2"><button type="button" onclick="app.randomPalermoComposition()" class="special-secondary-button flex-1">🎲 Δώσε τυχαίους ρόλους</button><button type="button" onclick="app.showPalermoCompositions()" class="special-secondary-button flex-1">📋 Όλες οι συμβατές συνθέσεις</button></div><button type="button" onclick="app.startPalermoOnline()" class="special-primary-button w-full mt-3" ${players.length<6?'disabled':''}>🎭 ${isRematchSetup ? 'Ξεκίνα τη νέα παρτίδα' : 'Μοίρασε μυστικούς ρόλους'}</button></div>` : `<p class="text-sm text-slate-500 text-center">${isRematchSetup ? 'Περιμένεις τον οικοδεσπότη να επιλέξει ξανά τους ρόλους.' : 'Περιμένεις τον host. Χρειάζονται τουλάχιστον 6 παίκτες.'}</p>`}<button type="button" onclick="app.exitSpecialMode()" class="special-text-button">Έξοδος από το δωμάτιο</button></div>`;
       this.updatePalermoBalanceHint?.();
       return;
     }
