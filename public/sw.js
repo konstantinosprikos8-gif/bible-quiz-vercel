@@ -41,6 +41,7 @@ const APP_SHELL = [
   '/assets/js/app/telemetry.v1.js?v=2.0.1',
   '/assets/js/app/special-mode-data.v1.js?v=2.0.10',
   '/assets/js/app/palermo-extra-roles.v1.js?v=2.0.10',
+  '/assets/js/app/palermo-balance.v1.mjs?v=2.0.10',
   '/assets/js/app/special-modes.v1.js?v=2.0.10',
   '/assets/js/app/bootstrap.v2.js',
   '/assets/js/pwa.v1.js',
